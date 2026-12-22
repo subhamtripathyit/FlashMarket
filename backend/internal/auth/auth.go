@@ -25,19 +25,24 @@ var (
 	ErrUnauthenticated    = errors.New("not authenticated")
 )
 
+// SessionLifetime is the fixed lifetime for each login session.
 const SessionLifetime = 7 * 24 * time.Hour
 
+// User is the public account data returned by the API. Password hashes stay in PostgreSQL.
 type User struct {
 	ID    string `json:"id"`
 	Email string `json:"email"`
 }
 
+// Service stores accounts and sessions in the authoritative PostgreSQL database.
 type Service struct {
 	db *pgxpool.Pool
 }
 
+// New creates an auth service using the API's existing connection pool.
 func New(db *pgxpool.Pool) *Service { return &Service{db: db} }
 
+// normalizeEmail gives registration and login the same case-insensitive account key.
 func normalizeEmail(value string) (string, error) {
 	email := strings.ToLower(strings.TrimSpace(value))
 	parsed, err := mail.ParseAddress(email)
@@ -47,10 +52,13 @@ func normalizeEmail(value string) (string, error) {
 	return email, nil
 }
 
+// validPassword enforces the input bounds before running the costly password hash.
 func validPassword(password string) bool {
 	return len(password) >= 12 && len(password) <= 1024
 }
 
+// hashPassword stores a random salt and Argon2id hash, never the plaintext password.
+// The v1 prefix identifies these fixed hashing parameters for future migrations.
 func hashPassword(password string) (string, error) {
 	salt := make([]byte, 16)
 	if _, err := rand.Read(salt); err != nil {
@@ -60,6 +68,7 @@ func hashPassword(password string) (string, error) {
 	return "v1$" + base64.RawStdEncoding.EncodeToString(salt) + "$" + base64.RawStdEncoding.EncodeToString(hash), nil
 }
 
+// checkPassword recomputes the hash and compares it without a timing-dependent byte check.
 func checkPassword(encoded, password string) bool {
 	parts := strings.Split(encoded, "$")
 	if len(parts) != 3 || parts[0] != "v1" {
@@ -74,6 +83,7 @@ func checkPassword(encoded, password string) bool {
 	return subtle.ConstantTimeCompare(actual, expected) == 1
 }
 
+// newToken returns a random cookie value and its digest; only the digest goes into PostgreSQL.
 func newToken() (string, []byte, error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
@@ -84,11 +94,13 @@ func newToken() (string, []byte, error) {
 	return token, digest[:], nil
 }
 
+// tokenHash turns a presented cookie value into the database lookup key.
 func tokenHash(token string) []byte {
 	digest := sha256.Sum256([]byte(token))
 	return digest[:]
 }
 
+// Register creates the user and their first session atomically, so neither exists alone.
 func (s *Service) Register(ctx context.Context, emailInput, password string) (User, string, error) {
 	email, err := normalizeEmail(emailInput)
 	if err != nil || !validPassword(password) {
@@ -126,6 +138,7 @@ func (s *Service) Register(ctx context.Context, emailInput, password string) (Us
 	return user, token, nil
 }
 
+// Login checks the stored password hash, then creates a new revocable session.
 func (s *Service) Login(ctx context.Context, emailInput, password string) (User, string, error) {
 	email, err := normalizeEmail(emailInput)
 	if err != nil {
@@ -154,6 +167,7 @@ func (s *Service) Login(ctx context.Context, emailInput, password string) (User,
 	return user, token, nil
 }
 
+// CurrentUser returns the account only while the presented session is unexpired.
 func (s *Service) CurrentUser(ctx context.Context, token string) (User, error) {
 	if token == "" {
 		return User{}, ErrUnauthenticated
@@ -169,6 +183,7 @@ func (s *Service) CurrentUser(ctx context.Context, token string) (User, error) {
 	return user, nil
 }
 
+// Logout revokes the presented session; repeating logout is harmless.
 func (s *Service) Logout(ctx context.Context, token string) error {
 	if token == "" {
 		return nil

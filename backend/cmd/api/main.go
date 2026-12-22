@@ -14,6 +14,7 @@ import (
 )
 
 func main() {
+	// Authentication needs PostgreSQL at startup; fail early if it is unavailable.
 	databaseURL := os.Getenv("DATABASE_URL")
 	if databaseURL == "" {
 		log.Fatal("DATABASE_URL is required")
@@ -28,5 +29,6 @@ func main() {
 	}
 	address := ":" + config.Env("API_PORT", "8080")
 	log.Printf("API listening on %s", address)
+	// Local HTTP uses an insecure cookie; deployments set COOKIE_SECURE=true over HTTPS.
 	log.Fatal(http.ListenAndServe(address, httpapi.Handler(auth.New(pool), config.Env("FRONTEND_ORIGIN", "http://localhost:5173"), os.Getenv("COOKIE_SECURE") == "true")))
 }

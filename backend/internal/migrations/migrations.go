@@ -13,6 +13,7 @@ import (
 //go:embed sql
 var files embed.FS
 
+// Run applies each embedded SQL migration once, in filename order and in its own transaction.
 func Run(ctx context.Context, databaseURL string) error {
     pool, err := pgxpool.New(ctx, databaseURL)
     if err != nil { return err }

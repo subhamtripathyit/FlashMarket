@@ -13,6 +13,7 @@ import (
 
 const cookieName = "flashmarket_session"
 
+// AuthService is the account behavior the HTTP layer needs from PostgreSQL-backed auth.
 type AuthService interface {
 	Register(context.Context, string, string) (auth.User, string, error)
 	Login(context.Context, string, string) (auth.User, string, error)
@@ -20,11 +21,13 @@ type AuthService interface {
 	Logout(context.Context, string) error
 }
 
+// Credentials is the JSON body accepted by registration and login.
 type Credentials struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
 }
 
+// Handler wires the account routes and applies the browser origin policy to writes.
 func Handler(service AuthService, frontendOrigin string, secureCookie bool) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
@@ -83,6 +86,8 @@ func Handler(service AuthService, frontendOrigin string, secureCookie bool) http
 			respondJSON(w, http.StatusOK, user)
 		}
 	})
+	// Allow credentialed requests from the configured frontend and reject writes
+	// from other origins before any route can change account or session state.
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
 		w.Header().Add("Vary", "Origin")
@@ -108,6 +113,7 @@ func Handler(service AuthService, frontendOrigin string, secureCookie bool) http
 	})
 }
 
+// readCredentials accepts one bounded JSON object and rejects unknown fields or trailing data.
 func readCredentials(w http.ResponseWriter, r *http.Request) (Credentials, bool) {
 	if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
 		respondError(w, http.StatusUnsupportedMediaType, "Use application/json.")
@@ -128,6 +134,7 @@ func readCredentials(w http.ResponseWriter, r *http.Request) (Credentials, bool)
 	return value, true
 }
 
+// sessionToken reads the opaque session value from the browser cookie.
 func sessionToken(r *http.Request) string {
 	cookie, err := r.Cookie(cookieName)
 	if err != nil {
@@ -136,6 +143,7 @@ func sessionToken(r *http.Request) string {
 	return cookie.Value
 }
 
+// setSessionCookie keeps the token out of JavaScript and restricts cross-site sending.
 func setSessionCookie(w http.ResponseWriter, token string, secure bool) {
 	http.SetCookie(w, &http.Cookie{
 		Name: cookieName, Value: token, Path: "/", HttpOnly: true,
@@ -143,12 +151,14 @@ func setSessionCookie(w http.ResponseWriter, token string, secure bool) {
 	})
 }
 
+// respondJSON writes a consistent JSON status and body for the API.
 func respondJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)
 }
 
+// respondError uses the same JSON shape for errors from the account routes.
 func respondError(w http.ResponseWriter, status int, message string) {
 	respondJSON(w, status, map[string]string{"error": message})
 }

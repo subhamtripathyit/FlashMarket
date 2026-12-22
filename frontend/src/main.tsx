@@ -6,6 +6,7 @@ type User = { id: string; email: string }
 type ApiError = { error?: string }
 const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:8080'
 
+// App shows either the account form or the currently signed-in user.
 function App() {
   const [user, setUser] = useState<User | null>(null)
   const [mode, setMode] = useState<'register' | 'login'>('register')
@@ -14,6 +15,7 @@ function App() {
   const [message, setMessage] = useState('Checking account…')
   const [busy, setBusy] = useState(false)
 
+  // On page load, ask the API whether the browser already has a valid session.
   useEffect(() => {
     const controller = new AbortController()
     fetch(`${apiBase}/me`, { credentials: 'include', signal: controller.signal })
@@ -29,6 +31,7 @@ function App() {
     return () => controller.abort()
   }, [])
 
+  // The same form sends registration or login based on the selected mode.
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setBusy(true)
@@ -51,6 +54,7 @@ function App() {
     }
   }
 
+  // Revoking the server-side session also clears the browser's signed-in view.
   async function signOut() {
     setBusy(true)
     setMessage('')
