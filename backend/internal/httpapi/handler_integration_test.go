@@ -16,6 +16,7 @@ import (
 	"flashmarket/backend/internal/migrations"
 )
 
+// Run the HTTP handlers against PostgreSQL to verify that account and session changes are saved.
 func TestAccountRoundTrip(t *testing.T) {
 	databaseURL := os.Getenv("TEST_DATABASE_URL")
 	if databaseURL == "" {
@@ -32,6 +33,7 @@ func TestAccountRoundTrip(t *testing.T) {
 	handler := Handler(auth.New(pool), "http://localhost:5173", false)
 	email := fmt.Sprintf("day1-%d@example.com", time.Now().UnixNano())
 	password := "a long test password"
+	// Build requests in memory and pass cookies between them as a browser would.
 	send := func(method, path, body string, cookie *http.Cookie) *httptest.ResponseRecorder {
 		t.Helper()
 		request := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -66,9 +68,11 @@ func TestAccountRoundTrip(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM users WHERE id=$1`, userID)
 		pool.Close()
 	}()
+	// Check that the registration cookie identifies the account on a separate request.
 	if got := send(http.MethodGet, "/me", "", cookie); got.Code != http.StatusOK || !strings.Contains(got.Body.String(), email) {
 		t.Fatalf("me: %d %s", got.Code, got.Body.String())
 	}
+	// Duplicate accounts should return 409. A wrong password should return 401.
 	if got := send(http.MethodPost, "/auth/register", credentials, nil); got.Code != http.StatusConflict {
 		t.Fatalf("duplicate registration: %d", got.Code)
 	}
@@ -76,6 +80,7 @@ func TestAccountRoundTrip(t *testing.T) {
 	if got := send(http.MethodPost, "/auth/login", bad, nil); got.Code != http.StatusUnauthorized {
 		t.Fatalf("wrong password: %d", got.Code)
 	}
+	// Reuse the original cookie after logout to prove the server revoked the session.
 	if got := send(http.MethodPost, "/auth/logout", "", cookie); got.Code != http.StatusNoContent {
 		t.Fatalf("logout: %d", got.Code)
 	}
@@ -86,6 +91,7 @@ func TestAccountRoundTrip(t *testing.T) {
 	if loggedIn.Code != http.StatusOK {
 		t.Fatalf("login: %d %s", loggedIn.Code, loggedIn.Body.String())
 	}
+	// Move the new session into the past to test expiry without waiting seven days.
 	loginCookie := loggedIn.Result().Cookies()[0]
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET created_at=now()-interval '8 days', expires_at=now()-interval '1 day' WHERE user_id=$1`, userID); err != nil {
 		t.Fatal(err)

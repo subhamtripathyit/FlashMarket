@@ -45,6 +45,7 @@ func New(db *pgxpool.Pool) *Service { return &Service{db: db} }
 // normalizeEmail gives registration and login the same case-insensitive account key.
 func normalizeEmail(value string) (string, error) {
 	email := strings.ToLower(strings.TrimSpace(value))
+	// Require a bare email address. An address with a display name is not a valid account identifier here.
 	parsed, err := mail.ParseAddress(email)
 	if err != nil || parsed.Address != email || len(email) > 254 {
 		return "", ErrInvalidInput
@@ -64,6 +65,7 @@ func hashPassword(password string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
+	// The random salt makes identical passwords produce different stored hashes.
 	hash := argon2.IDKey([]byte(password), salt, 3, 64*1024, 1, 32)
 	return "v1$" + base64.RawStdEncoding.EncodeToString(salt) + "$" + base64.RawStdEncoding.EncodeToString(hash), nil
 }
@@ -79,6 +81,7 @@ func checkPassword(encoded, password string) bool {
 	if saltErr != nil || hashErr != nil || len(salt) != 16 || len(expected) != 32 {
 		return false
 	}
+	// Use the original salt and settings to check whether the submitted password matches.
 	actual := argon2.IDKey([]byte(password), salt, 3, 64*1024, 1, 32)
 	return subtle.ConstantTimeCompare(actual, expected) == 1
 }
@@ -114,15 +117,18 @@ func (s *Service) Register(ctx context.Context, emailInput, password string) (Us
 	if err != nil {
 		return User{}, "", err
 	}
+	// Group the user insert and session insert so a failure leaves no half-created account.
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return User{}, "", err
 	}
+	// Roll back on an early return. After a successful commit, this cleanup has no effect.
 	defer tx.Rollback(ctx)
 	var user User
 	err = tx.QueryRow(ctx, `INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id, email`, email, passwordHash).Scan(&user.ID, &user.Email)
 	if err != nil {
 		var pgErr *pgconn.PgError
+		// PostgreSQL enforces unique emails, even when two registrations happen at once.
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 			return User{}, "", ErrEmailTaken
 		}
@@ -132,6 +138,7 @@ func (s *Service) Register(ctx context.Context, emailInput, password string) (Us
 	if err != nil {
 		return User{}, "", err
 	}
+	// Only return the browser token after PostgreSQL has saved both records.
 	if err = tx.Commit(ctx); err != nil {
 		return User{}, "", err
 	}
@@ -146,6 +153,7 @@ func (s *Service) Login(ctx context.Context, emailInput, password string) (User,
 	}
 	var user User
 	var encoded string
+	// Load the account and stored password hash using the normalized email.
 	err = s.db.QueryRow(ctx, `SELECT id, email, password_hash FROM users WHERE email = $1`, email).Scan(&user.ID, &user.Email, &encoded)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, "", ErrInvalidCredentials
@@ -153,6 +161,7 @@ func (s *Service) Login(ctx context.Context, emailInput, password string) (User,
 	if err != nil {
 		return User{}, "", err
 	}
+	// Use the same invalid-credentials result for an unknown email and a wrong password.
 	if !checkPassword(encoded, password) {
 		return User{}, "", ErrInvalidCredentials
 	}
@@ -173,6 +182,7 @@ func (s *Service) CurrentUser(ctx context.Context, token string) (User, error) {
 		return User{}, ErrUnauthenticated
 	}
 	var user User
+	// Look up the hash of the cookie and join it to the owning account. Expired sessions are filtered out here.
 	err := s.db.QueryRow(ctx, `SELECT u.id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1 AND s.expires_at > now()`, tokenHash(token)).Scan(&user.ID, &user.Email)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, ErrUnauthenticated
@@ -188,6 +198,7 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 	if token == "" {
 		return nil
 	}
+	// Deleting the session makes the cookie unusable even if a browser still sends it.
 	_, err := s.db.Exec(ctx, `DELETE FROM sessions WHERE token_hash = $1`, tokenHash(token))
 	return err
 }

@@ -30,9 +30,11 @@ type Credentials struct {
 // Handler wires the account routes and applies the browser origin policy to writes.
 func Handler(service AuthService, frontendOrigin string, secureCookie bool) http.Handler {
 	mux := http.NewServeMux()
+	// Report that the HTTP server is responding. This route does not query the database.
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		respondJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
+	// Read the form, create the account and its first session, then send the cookie with HTTP 201.
 	mux.HandleFunc("POST /auth/register", func(w http.ResponseWriter, r *http.Request) {
 		credentials, ok := readCredentials(w, r)
 		if !ok {
@@ -51,6 +53,7 @@ func Handler(service AuthService, frontendOrigin string, secureCookie bool) http
 			respondJSON(w, http.StatusCreated, user)
 		}
 	})
+	// Verify an existing account and return a fresh session cookie on success.
 	mux.HandleFunc("POST /auth/login", func(w http.ResponseWriter, r *http.Request) {
 		credentials, ok := readCredentials(w, r)
 		if !ok {
@@ -67,6 +70,7 @@ func Handler(service AuthService, frontendOrigin string, secureCookie bool) http
 			respondJSON(w, http.StatusOK, user)
 		}
 	})
+	// Revoke the database session first. Then tell the browser to delete its cookie.
 	mux.HandleFunc("POST /auth/logout", func(w http.ResponseWriter, r *http.Request) {
 		if err := service.Logout(r.Context(), sessionToken(r)); err != nil {
 			respondError(w, http.StatusInternalServerError, "Unable to sign out.")
@@ -75,6 +79,7 @@ func Handler(service AuthService, frontendOrigin string, secureCookie bool) http
 		http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secureCookie})
 		w.WriteHeader(http.StatusNoContent)
 	})
+	// Let React restore the signed-in view after a refresh by checking the existing cookie.
 	mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
 		user, err := service.CurrentUser(r.Context(), sessionToken(r))
 		switch {
@@ -95,6 +100,7 @@ func Handler(service AuthService, frontendOrigin string, secureCookie bool) http
 			w.Header().Set("Access-Control-Allow-Origin", frontendOrigin)
 			w.Header().Set("Access-Control-Allow-Credentials", "true")
 		}
+		// Answer the browser's preflight request before it sends a cross-origin JSON POST.
 		if r.Method == http.MethodOptions {
 			if origin != frontendOrigin {
 				respondError(w, http.StatusForbidden, "Origin not allowed.")
@@ -105,6 +111,7 @@ func Handler(service AuthService, frontendOrigin string, secureCookie bool) http
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
+		// Reject writes from any origin other than the configured frontend.
 		if r.Method != http.MethodGet && r.Method != http.MethodHead && origin != frontendOrigin {
 			respondError(w, http.StatusForbidden, "Origin not allowed.")
 			return
@@ -126,6 +133,7 @@ func readCredentials(w http.ResponseWriter, r *http.Request) (Credentials, bool)
 		respondError(w, http.StatusBadRequest, "Invalid request body.")
 		return Credentials{}, false
 	}
+	// A second decode should hit the end of the body. Reject a request that sends another JSON value.
 	var extra any
 	if err := decoder.Decode(&extra); err != io.EOF {
 		respondError(w, http.StatusBadRequest, "Invalid request body.")

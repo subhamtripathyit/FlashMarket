@@ -8,18 +8,23 @@ const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:8080'
 
 // App shows either the account form or the currently signed-in user.
 function App() {
+  // The user controls which view is shown. The mode controls which action the form submits.
   const [user, setUser] = useState<User | null>(null)
   const [mode, setMode] = useState<'register' | 'login'>('register')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  // Keep request feedback and button state separate from the form inputs.
   const [message, setMessage] = useState('Checking account…')
   const [busy, setBusy] = useState(false)
 
   // On page load, ask the API whether the browser already has a valid session.
   useEffect(() => {
+    // Cancel this request if the component unmounts before it finishes.
     const controller = new AbortController()
+    // Include browser cookies because the local frontend and API use different ports.
     fetch(`${apiBase}/me`, { credentials: 'include', signal: controller.signal })
       .then(async (response) => {
+        // A 401 here means the visitor needs to sign in. Other errors go to the catch block.
         if (response.status === 401) { setMessage('Create an account or sign in.'); return }
         if (!response.ok) throw new Error('Account check failed')
         setUser(await response.json() as User)
@@ -33,10 +38,12 @@ function App() {
 
   // The same form sends registration or login based on the selected mode.
   async function submit(event: FormEvent<HTMLFormElement>) {
+    // Handle the form with fetch so the browser does not reload the page.
     event.preventDefault()
     setBusy(true)
     setMessage('')
     try {
+      // Send the inputs as JSON. The browser handles the session cookie from the API response.
       const response = await fetch(`${apiBase}/auth/${mode === 'register' ? 'register' : 'login'}`, {
         method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
@@ -46,6 +53,7 @@ function App() {
         throw new Error(result.error || 'Request failed')
       }
       setUser(await response.json() as User)
+      // Clear the typed password from the form once the account request succeeds.
       setPassword('')
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Request failed')
@@ -59,6 +67,7 @@ function App() {
     setBusy(true)
     setMessage('')
     try {
+      // Wait for the API to revoke the session before switching back to the account form.
       const response = await fetch(`${apiBase}/auth/logout`, { method: 'POST', credentials: 'include' })
       if (!response.ok) throw new Error('Could not sign out')
       setUser(null)
@@ -103,4 +112,5 @@ function App() {
   )
 }
 
+// Mount the React app in the root element defined in index.html.
 createRoot(document.getElementById('root')!).render(<App />)

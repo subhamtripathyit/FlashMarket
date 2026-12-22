@@ -10,6 +10,7 @@ import (
 	"flashmarket/backend/internal/auth"
 )
 
+// Replace PostgreSQL with predictable responses so these tests focus on HTTP behavior.
 type fakeAuth struct {
 	registered bool
 }
@@ -40,6 +41,7 @@ func TestHealth(t *testing.T) {
 	}
 }
 
+// Check that an unapproved browser origin cannot reach the registration service.
 func TestRegisterRequiresAllowedOrigin(t *testing.T) {
 	service := &fakeAuth{}
 	request := httptest.NewRequest(http.MethodPost, "/auth/register", strings.NewReader(`{"email":"seller@example.com","password":"a long password"}`))
@@ -52,6 +54,7 @@ func TestRegisterRequiresAllowedOrigin(t *testing.T) {
 	}
 }
 
+// Check the status and cookie flags sent to the browser after registration.
 func TestRegisterSetsSessionCookie(t *testing.T) {
 	service := &fakeAuth{}
 	request := httptest.NewRequest(http.MethodPost, "/auth/register", strings.NewReader(`{"email":"seller@example.com","password":"a long password"}`))

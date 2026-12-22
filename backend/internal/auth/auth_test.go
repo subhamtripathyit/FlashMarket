@@ -2,6 +2,7 @@ package auth
 
 import "testing"
 
+// Check that a stored hash accepts the correct password and rejects invalid input.
 func TestPasswordHash(t *testing.T) {
 	encoded, err := hashPassword("a long test password")
 	if err != nil {
@@ -15,6 +16,7 @@ func TestPasswordHash(t *testing.T) {
 	}
 }
 
+// Check that email spelling and whitespace map to one account key.
 func TestNormalizeEmail(t *testing.T) {
 	email, err := normalizeEmail("  Seller@Example.COM ")
 	if err != nil || email != "seller@example.com" {
