@@ -1,0 +1,32 @@
+package main
+
+import (
+	"context"
+	"log"
+	"net/http"
+	"os"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"flashmarket/backend/internal/auth"
+	"flashmarket/backend/internal/config"
+	"flashmarket/backend/internal/httpapi"
+)
+
+func main() {
+	databaseURL := os.Getenv("DATABASE_URL")
+	if databaseURL == "" {
+		log.Fatal("DATABASE_URL is required")
+	}
+	pool, err := pgxpool.New(context.Background(), databaseURL)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer pool.Close()
+	if err := pool.Ping(context.Background()); err != nil {
+		log.Fatal(err)
+	}
+	address := ":" + config.Env("API_PORT", "8080")
+	log.Printf("API listening on %s", address)
+	log.Fatal(http.ListenAndServe(address, httpapi.Handler(auth.New(pool), config.Env("FRONTEND_ORIGIN", "http://localhost:5173"), os.Getenv("COOKIE_SECURE") == "true")))
+}
