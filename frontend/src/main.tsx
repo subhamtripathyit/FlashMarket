@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import { Products } from './Products'
 
 type User = { id: string; email: string }
 type ApiError = { error?: string }
@@ -86,7 +87,7 @@ function App() {
         <section className="mt-8 rounded-lg border border-slate-200 p-6">
           <h2 className="text-xl font-semibold">Signed in</h2>
           <p className="mt-2">{user.email}</p>
-          <p className="mt-2 text-sm text-slate-600">Products and auctions are the next features.</p>
+          <Products key={user.id} apiBase={apiBase} />
           <button className="mt-5 rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50" disabled={busy} onClick={signOut}>Sign out</button>
         </section>
       ) : (

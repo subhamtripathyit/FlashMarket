@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"flashmarket/backend/internal/auth"
+	"flashmarket/backend/internal/products"
 )
 
 const cookieName = "flashmarket_session"
@@ -28,8 +29,11 @@ type Credentials struct {
 }
 
 // Handler wires the account routes and applies the browser origin policy to writes.
-func Handler(service AuthService, frontendOrigin string, secureCookie bool) http.Handler {
+func Handler(service AuthService, frontendOrigin string, secureCookie bool, stores ...*products.Store) http.Handler {
 	mux := http.NewServeMux()
+	if len(stores) > 0 {
+		productRoutes(mux, service, stores[0])
+	}
 	// Report that the HTTP server is responding. This route does not query the database.
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		respondJSON(w, http.StatusOK, map[string]string{"status": "ok"})
