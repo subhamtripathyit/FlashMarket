@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import { Products } from './Products'
+import { Auctions } from './Auctions'
 
 type User = { id: string; email: string }
 type ApiError = { error?: string }
@@ -88,6 +89,8 @@ function App() {
           <h2 className="text-xl font-semibold">Signed in</h2>
           <p className="mt-2">{user.email}</p>
           <Products key={user.id} apiBase={apiBase} />
+          {/* Key by account so draft IDs from a previous sign-in are cleared. */}
+          <Auctions key={user.id} apiBase={apiBase} />
           <button className="mt-5 rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50" disabled={busy} onClick={signOut}>Sign out</button>
         </section>
       ) : (
