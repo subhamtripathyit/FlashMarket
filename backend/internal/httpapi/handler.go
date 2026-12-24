@@ -30,9 +30,22 @@ type Credentials struct {
 
 // Handler wires the account routes and applies the browser origin policy to writes.
 func Handler(service AuthService, frontendOrigin string, secureCookie bool, stores ...*products.Store) http.Handler {
+	return handler(service, frontendOrigin, secureCookie, nil, stores...)
+}
+
+// HandlerWithAuctions adds draft auction routes while keeping the existing
+// account and product handler available to older callers and tests.
+func HandlerWithAuctions(service AuthService, frontendOrigin string, secureCookie bool, auctionStore AuctionStore, stores ...*products.Store) http.Handler {
+	return handler(service, frontendOrigin, secureCookie, auctionStore, stores...)
+}
+
+func handler(service AuthService, frontendOrigin string, secureCookie bool, auctionStore AuctionStore, stores ...*products.Store) http.Handler {
 	mux := http.NewServeMux()
 	if len(stores) > 0 {
 		productRoutes(mux, service, stores[0])
+	}
+	if auctionStore != nil {
+		auctionRoutes(mux, service, auctionStore)
 	}
 	// Report that the HTTP server is responding. This route does not query the database.
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
