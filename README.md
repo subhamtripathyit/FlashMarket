@@ -1,23 +1,107 @@
 # FlashMarket
 
-Repository setup for a real-time auction marketplace. This is a minimal development scaffold, not a production-ready application.
+FlashMarket is a real-time auction marketplace being built incrementally. Accounts, owned products, private auction drafts, and draft terms are implemented. This is a development application, not a production-ready marketplace.
 
 ## Layout
 
-- `frontend/`: React, Vite, TypeScript, Tailwind CSS account page.
+- `frontend/`: React, Vite, TypeScript, Tailwind CSS account, product, draft, and terms forms.
 - `backend/cmd/api/`: Go HTTP entry point.
 - `backend/internal/`: focused config, HTTP, and migration packages.
 - `backend/cmd/migrate/`: database migration command.
 - `compose.yaml`: local PostgreSQL.
 - `.github/workflows/checks.yml`: frontend build and backend checks.
 
-The API health endpoint reports API process reachability; it does not check PostgreSQL. PostgreSQL stores users and sessions. No product or auction schema exists yet.
+The API health endpoint reports API process reachability; it does not check PostgreSQL. PostgreSQL stores users, sessions, products, auction drafts, and optional draft terms.
+
+## Current features
+
+- Register, sign in, sign out, and retrieve the current account.
+- Create a product and retrieve it by Product ID.
+- Create a private auction draft for your own product and retrieve it by Auction ID.
+- Save and retrieve the starting price, currency, start time, and end time.
+- Ownership checks prevent one seller from accessing another seller's private resources.
+
+Current working terms rules are **USD**, a positive price stored in integer cents, a future start, and a minimum duration of one hour. The frontend accepts dollar amounts and local times, converts prices to cents, and sends UTC timestamps. These rules remain product assumptions for review before publishing.
+
+**Saving terms keeps an auction in draft status.** Publishing, bidding, automatic activation/closure, winner determination, WebSockets, the outbox, NATS, Redis, and replicas are future work.
+
+## Windows PowerShell startup
+
+Start Docker Desktop first. These commands are for PowerShell, not Command Prompt. From the repository root:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose --env-file .env up -d --wait db
+Get-Content .env | ForEach-Object {
+    if ($_ -match '^([A-Za-z_][A-Za-z0-9_]*)=(.*)$') {
+        [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process')
+    }
+}
+cd backend
+go run ./cmd/migrate
+go run ./cmd/api
+```
+
+Run migrations successfully before starting the API. This loader supports the plain NAME=value format in the provided environment file. Repeat environment loading in each fresh backend terminal; Go does not automatically load .env.
+
+In a second PowerShell terminal, from the repository root:
+
+```powershell
+cd frontend
+npm install --no-audit --no-fund
+npm run dev
+```
+
+Open http://localhost:5173. Restart the Go API after backend changes; Vite normally reloads frontend changes automatically.
+
+### Try the current UI
+
+1. Sign in and create a product.
+2. Copy its Product ID into the auction draft form.
+3. Create the draft and enter its USD price and local start/end times.
+4. Save the terms and check the saved values.
+5. Copy the Auction ID, refresh, and load that draft to retrieve the saved terms.
+
+### Troubleshooting
+
+- **Failed to fetch:** check Docker and the API, then open http://localhost:8080/health.
+- **DATABASE_URL is required:** load .env in the current backend terminal.
+- **vite is not recognized:** run npm install in frontend.
+- **New endpoint returns 404:** restart the Go API.
+- **Origin rejected:** match FRONTEND_ORIGIN exactly, normally http://localhost:5173. Different hostnames or ports are different origins.
+- Set VITE_API_URL in the frontend terminal before starting Vite if using a different API address. Vite does not automatically load the repository-root .env from the frontend directory.
+
+## Draft and product API
+
+Authenticated requests use the session cookie. Unsafe requests require the configured Origin. Request bodies are JSON.
+
+| Method and route | Purpose |
+| --- | --- |
+| POST /products | Create a product using title and description. |
+| GET /products/{id} | Retrieve your product. |
+| POST /auctions | Create a draft using product_id; seller comes from the session. |
+| GET /auctions/{id} | Retrieve your draft's IDs and status. |
+| PUT /auctions/{id}/terms | Replace the complete set of terms. |
+| GET /auctions/{id}/terms | Retrieve saved terms; returns {"terms": null} when unset. |
+
+Example terms body (replace dates with future instants):
+
+```json
+{
+  "currency": "USD",
+  "start_price_minor": 1250,
+  "starts_at": "2030-01-01T12:00:00Z",
+  "ends_at": "2030-01-01T13:00:00Z"
+}
+```
+
+Here 1250 means USD 12.50. Dates require RFC3339 timestamps with timezone offsets. Both terms endpoints return a terms object. Invalid input returns 400; missing authentication returns 401; missing or inaccessible drafts return 404. Saving can also return 404 if the start time expires before the database update.
 
 ## Prerequisites
 
 Node.js 22, npm, Go 1.23 or newer, and Docker with Compose.
 
-## Local setup and run
+## Bash setup and run
 
 From the repository root, use three terminals:
 
@@ -38,7 +122,7 @@ cd backend
 go run ./cmd/migrate
 ```
 
-The migration command creates its tracking table, then applies numbered `.sql` files in name order inside transactions. The first migration adds users and sessions.
+The migration command creates its tracking table, then applies numbered `.sql` files in name order inside transactions. Migrations cover users/sessions, products, auction drafts, and draft terms.
 
 Terminal 2:
 
@@ -71,6 +155,17 @@ curl http://localhost:8080/health
 ```
 
 To run the database integration test locally, set `TEST_DATABASE_URL` to a dedicated test database before `go test ./...`. CI provides a disposable PostgreSQL service for this test.
+
+Without TEST_DATABASE_URL, database tests skip. In PowerShell, assign it with:
+
+```powershell
+$env:TEST_DATABASE_URL = "postgres://USER:PASSWORD@localhost:PORT/TEST_DATABASE?sslmode=disable"
+go test -count=1 -v ./...
+```
+
+Use a dedicated disposable database: integration tests apply migrations and create test records. Tests cover sessions, ownership, draft creation, terms persistence, validation boundaries, and terms HTTP requests.
+
+During the latest feature work, Go tests/build, PostgreSQL-backed HTTP tests, and the frontend TypeScript/build checks passed. The full browser flow remains unverified; the frontend build is not an end-to-end browser test.
 
 ## Shutdown
 
