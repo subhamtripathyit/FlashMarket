@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { AuctionTerms } from './AuctionTerms'
 
 type AuctionDraft = {
   id: string
@@ -98,6 +99,8 @@ export function Auctions({ apiBase }: { apiBase: string }) {
           <p className="mt-2">Status: {draft.status}</p>
           <p className="mt-2 break-all text-sm">Auction ID: {draft.id}</p>
           <p className="mt-2 break-all text-sm">Product ID: {draft.product_id}</p>
+          {/* Remount for each draft so inputs cannot carry over between auctions. */}
+          <AuctionTerms key={draft.id} apiBase={apiBase} auctionId={draft.id} />
         </article>
       )}
     </section>
