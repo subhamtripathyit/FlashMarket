@@ -123,7 +123,7 @@ func handler(service AuthService, frontendOrigin string, secureCookie bool, auct
 				respondError(w, http.StatusForbidden, "Origin not allowed.")
 				return
 			}
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 			w.WriteHeader(http.StatusNoContent)
 			return

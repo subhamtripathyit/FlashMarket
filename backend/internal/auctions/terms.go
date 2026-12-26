@@ -13,10 +13,30 @@ var ErrInvalidTerms = errors.New("invalid auction terms")
 // Terms are expressed in integer cents and absolute instants. A decimal
 // floating-point price could introduce rounding errors, so it is not used.
 type Terms struct {
-	Currency        string
-	StartPriceMinor int64
-	StartsAt        time.Time
-	EndsAt          time.Time
+	Currency        string    `json:"currency"`
+	StartPriceMinor int64     `json:"start_price_minor"`
+	StartsAt        time.Time `json:"starts_at"`
+	EndsAt          time.Time `json:"ends_at"`
+}
+
+// GetTerms returns nil for an owned draft whose terms have not been set.
+// Missing drafts and other sellers' drafts both return ErrNotFound.
+func (s *Store) GetTerms(ctx context.Context, sellerID, auctionID string) (*Terms, error) {
+	var currency *string
+	var price *int64
+	var start, end *time.Time
+	err := s.DB.QueryRow(ctx, `SELECT currency,start_price_minor,starts_at,ends_at FROM auctions
+ WHERE id::text=$1 AND seller_id::text=$2 AND status='draft'`, auctionID, sellerID).Scan(&currency, &price, &start, &end)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if currency == nil {
+		return nil, nil
+	}
+	return &Terms{Currency: *currency, StartPriceMinor: *price, StartsAt: *start, EndsAt: *end}, nil
 }
 
 // ScheduledDraft is the saved draft plus its complete price and time terms.

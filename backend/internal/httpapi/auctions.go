@@ -16,11 +16,14 @@ import (
 type AuctionStore interface {
 	CreateDraft(context.Context, string, string) (auctions.Auction, error)
 	GetDraft(context.Context, string, string) (auctions.Auction, error)
+	SetTerms(context.Context, string, string, auctions.Terms) (auctions.ScheduledDraft, error)
+	GetTerms(context.Context, string, string) (*auctions.Terms, error)
 }
 
 // auctionRoutes exposes only draft creation and owner-only draft retrieval.
-// Publishing, prices, and scheduling have not been approved or implemented.
+// Terms use the current draft rules; publishing is a separate future feature.
 func auctionRoutes(mux *http.ServeMux, service AuthService, store AuctionStore) {
+	auctionTermsRoutes(mux, service, store)
 	mux.HandleFunc("POST /auctions", func(w http.ResponseWriter, r *http.Request) {
 		// The session supplies the seller ID. A client cannot choose the seller.
 		user, err := service.CurrentUser(r.Context(), sessionToken(r))

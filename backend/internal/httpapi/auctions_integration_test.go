@@ -99,4 +99,26 @@ func TestAuctionDraftHTTP(t *testing.T) {
 	send("GET", path, "", otherToken, 404)
 	send("GET", path, "", "", 401)
 	send("GET", "/auctions/not-an-id", "", sellerToken, 404)
+
+	// Terms start unset, then round-trip through a separate database-backed GET.
+	termsPath := path + "/terms"
+	unset := send("GET", termsPath, "", sellerToken, 200)
+	if !strings.Contains(unset.Body.String(), `"terms":null`) {
+		t.Fatal("expected unset terms")
+	}
+	start := time.Now().UTC().Add(24 * time.Hour).Truncate(time.Second)
+	termsBody := fmt.Sprintf(`{"currency":"USD","start_price_minor":1250,"starts_at":%q,"ends_at":%q}`, start.Format(time.RFC3339), start.Add(time.Hour).Format(time.RFC3339))
+	send("PUT", termsPath, termsBody, "", 401)
+	send("PUT", termsPath, termsBody, otherToken, 404)
+	send("PUT", termsPath, strings.Replace(termsBody, "1250", "0", 1), sellerToken, 400)
+	send("PUT", termsPath, strings.Replace(termsBody, "USD", "EUR", 1), sellerToken, 400)
+	send("PUT", termsPath, strings.Replace(termsBody, start.Add(time.Hour).Format(time.RFC3339), start.Format(time.RFC3339), 1), sellerToken, 400)
+	send("PUT", termsPath, termsBody+" {}", sellerToken, 400)
+	written := send("PUT", termsPath, termsBody, sellerToken, 200)
+	read := send("GET", termsPath, "", sellerToken, 200)
+	if written.Body.String() != read.Body.String() {
+		t.Fatal("terms differ after retrieval")
+	}
+	send("GET", termsPath, "", otherToken, 404)
+	send("GET", termsPath, "", "", 401)
 }
