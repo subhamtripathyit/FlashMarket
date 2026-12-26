@@ -70,4 +70,29 @@ func TestDraftOwnership(t *testing.T) {
 	if _, err := store.GetDraft(ctx, other, created.ID); err != ErrNotFound {
 		t.Fatalf("other seller read draft: %v", err)
 	}
+
+	// Terms can be saved only by the draft owner. Saving them must leave the
+	// auction in draft status; publishing is a separate future action.
+	start := time.Now().UTC().Add(24 * time.Hour).Truncate(time.Second)
+	terms := Terms{Currency: "USD", StartPriceMinor: 1250, StartsAt: start, EndsAt: start.Add(time.Hour)}
+	if _, err := store.SetTerms(ctx, other, created.ID, terms); err != ErrNotFound {
+		t.Fatalf("other seller changed terms: %v", err)
+	}
+	saved, err := store.SetTerms(ctx, owner, created.ID, terms)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Status != "draft" || saved.StartPriceMinor != 1250 || saved.Currency != "USD" ||
+		!saved.StartsAt.Equal(start) || !saved.EndsAt.Equal(start.Add(time.Hour)) {
+		t.Fatalf("terms did not persist: %+v", saved)
+	}
+	var currency string
+	if err := db.QueryRow(ctx, "SELECT currency FROM auctions WHERE id=$1", created.ID).Scan(&currency); err != nil || currency != "USD" {
+		t.Fatalf("database terms differ: %q %v", currency, err)
+	}
+	// The database constraint also rejects an incomplete set of terms when a
+	// caller bypasses Go validation.
+	if _, err := db.Exec(ctx, "UPDATE auctions SET ends_at=NULL WHERE id=$1", created.ID); err == nil {
+		t.Fatal("database accepted incomplete terms")
+	}
 }
