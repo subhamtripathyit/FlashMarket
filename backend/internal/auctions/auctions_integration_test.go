@@ -66,11 +66,11 @@ func TestDraftOwnership(t *testing.T) {
 	if _, err := store.Publish(ctx, owner, created.ID); err != ErrInvalidTerms {
 		t.Fatalf("published without terms: %v", err)
 	}
-	loaded, err := store.GetDraft(ctx, owner, created.ID)
+	loaded, err := store.GetOwned(ctx, owner, created.ID)
 	if err != nil || loaded != created {
 		t.Fatalf("saved draft mismatch: %+v %v", loaded, err)
 	}
-	if _, err := store.GetDraft(ctx, other, created.ID); err != ErrNotFound {
+	if _, err := store.GetOwned(ctx, other, created.ID); err != ErrNotFound {
 		t.Fatalf("other seller read draft: %v", err)
 	}
 

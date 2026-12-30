@@ -15,13 +15,14 @@ import (
 // Keeping this interface narrow makes authorization behavior testable.
 type AuctionStore interface {
 	CreateDraft(context.Context, string, string) (auctions.Auction, error)
-	GetDraft(context.Context, string, string) (auctions.Auction, error)
+	Publish(context.Context, string, string) (auctions.Auction, error)
+	GetOwned(context.Context, string, string) (auctions.Auction, error)
 	SetTerms(context.Context, string, string, auctions.Terms) (auctions.ScheduledDraft, error)
 	GetTerms(context.Context, string, string) (*auctions.Terms, error)
 }
 
-// auctionRoutes exposes only draft creation and owner-only draft retrieval.
-// Terms use the current draft rules; publishing is a separate future feature.
+// auctionRoutes exposes seller-only auction operations.
+// Only drafts can be edited or published.
 func auctionRoutes(mux *http.ServeMux, service AuthService, store AuctionStore) {
 	auctionTermsRoutes(mux, service, store)
 	mux.HandleFunc("POST /auctions", func(w http.ResponseWriter, r *http.Request) {
@@ -83,15 +84,46 @@ func auctionRoutes(mux *http.ServeMux, service AuthService, store AuctionStore) 
 
 		// The database query includes seller ID; knowing an auction ID alone does
 		// not allow one account to see another account's unpublished draft.
-		draft, err := store.GetDraft(r.Context(), user.ID, r.PathValue("id"))
+		draft, err := store.GetOwned(r.Context(), user.ID, r.PathValue("id"))
 		if errors.Is(err, auctions.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "Auction draft not found.")
+			respondError(w, http.StatusNotFound, "Auction not found.")
 			return
 		}
 		if err != nil {
-			respondError(w, http.StatusInternalServerError, "Unable to load auction draft.")
+			respondError(w, http.StatusInternalServerError, "Unable to load auction.")
 			return
 		}
 		respondJSON(w, http.StatusOK, draft)
+	})
+
+	// Publish uses the saved terms and session identity. Only the ID is needed.
+	mux.HandleFunc("POST /auctions/{id}/publish", func(w http.ResponseWriter, r *http.Request) {
+		user, err := service.CurrentUser(r.Context(), sessionToken(r))
+		if errors.Is(err, auth.ErrUnauthenticated) {
+			respondError(w, http.StatusUnauthorized, "Sign in required.")
+			return
+		}
+		if err != nil {
+			respondError(w, http.StatusInternalServerError, "Unable to check account.")
+			return
+		}
+		if _, err := io.ReadFull(r.Body, make([]byte, 1)); err != io.EOF {
+			respondError(w, http.StatusBadRequest, "Publish requires an empty body.")
+			return
+		}
+		// The store rechecks ownership and time under lock before committing.
+		scheduled, err := store.Publish(r.Context(), user.ID, r.PathValue("id"))
+		switch {
+		case errors.Is(err, auctions.ErrNotFound):
+			respondError(w, http.StatusNotFound, "Auction not found.")
+		case errors.Is(err, auctions.ErrAlreadyPublished):
+			respondError(w, http.StatusConflict, "Auction is already scheduled.")
+		case errors.Is(err, auctions.ErrInvalidTerms):
+			respondError(w, http.StatusConflict, "Save complete terms with a future start before publishing.")
+		case err != nil:
+			respondError(w, http.StatusInternalServerError, "Unable to publish auction.")
+		default:
+			respondJSON(w, http.StatusOK, scheduled)
+		}
 	})
 }

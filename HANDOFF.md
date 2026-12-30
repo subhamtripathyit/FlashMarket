@@ -3,12 +3,12 @@
 ## 1. Completed work
 
 - Accounts/sessions, owned products, private auction drafts, and draft terms are implemented.
-- Publishing Phase 1 complete. Store.Publish moves eligible drafts to scheduled.
+- Publishing P2 complete. POST /auctions/{id}/publish takes an empty body. Owners can reload scheduled auctions and their locked terms.
 - README updated with features, routes, startup, troubleshooting, and verification limits.
 
 ## 2. Key files
 
-- backend/internal/auctions/publish.go and backend/internal/migrations/sql/005_publish_auction.sql
+- backend/internal/httpapi/auctions.go, backend/internal/auctions/publish.go and backend/internal/migrations/sql/005_publish_auction.sql
 
 - `backend/internal/migrations/sql/004_auction_terms.sql`: terms constraints.
 - `backend/internal/auctions/terms.go`: validation, saving, retrieval.
@@ -34,18 +34,18 @@
 
 ## 5. Verification results
 
-- Go build and full Go suite with local PostgreSQL passed, including publishing, access, time, repeat and edit checks.
+- Go build and PostgreSQL-backed Go suite passed including HTTP publishing, owner-only reload, repeat publishing and locked edits.
 - Frontend TypeScript check and Vite production build passed; diff checks passed.
 - Frontend checks are from the prior terms feature.
 - Full browser flow remains unverified.
 
 ## 6. Unresolved issues
 
-- Publishing API/UI, bidding, automatic lifecycle transitions, and results are not implemented.
+- Publishing UI, bidding, automatic lifecycle transitions, and results are not implemented.
 - Confirm product rules before publishing; broader deadline and outage-fairness policies remain open.
 - Terms save currently returns 404 if the start expires before the database update; consider clearer validation feedback.
 - Full browser verification is still needed.
 
 ## 7. Next step
 
-- Review Phase 1. Next implement the publishing API and scheduled retrieval after approval.
+- Review P2, then add React publish confirmation and read-only scheduled details in P3.

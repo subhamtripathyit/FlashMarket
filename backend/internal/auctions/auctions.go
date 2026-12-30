@@ -11,7 +11,7 @@ import (
 var ErrProductNotOwned = errors.New("product not owned")
 var ErrNotFound = errors.New("auction not found")
 
-// Auction is the persisted draft. Price and timing are intentionally absent
+// Auction is the owned auction. Price and timing are intentionally absent
 // until the seller supplies terms in a later, reviewed phase.
 type Auction struct {
 	ID        string `json:"id"`
@@ -40,13 +40,13 @@ func (s *Store) CreateDraft(ctx context.Context, sellerID, productID string) (Au
 	return a, err
 }
 
-// GetDraft requires both the auction ID and signed-in seller ID. It returns
+// GetOwned requires both the auction ID and signed-in seller ID. It returns
 // the same not-found result for a missing draft and another seller's draft.
-func (s *Store) GetDraft(ctx context.Context, sellerID, auctionID string) (Auction, error) {
+func (s *Store) GetOwned(ctx context.Context, sellerID, auctionID string) (Auction, error) {
 	var a Auction
 	err := s.DB.QueryRow(ctx, `
         SELECT id, product_id, seller_id, status FROM auctions
-        WHERE id::text = $1 AND seller_id::text = $2 AND status = 'draft'
+        WHERE id::text = $1 AND seller_id::text = $2 AND status IN ('draft','scheduled')
     `, auctionID, sellerID).Scan(&a.ID, &a.ProductID, &a.SellerID, &a.Status)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Auction{}, ErrNotFound

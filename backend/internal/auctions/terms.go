@@ -26,7 +26,7 @@ func (s *Store) GetTerms(ctx context.Context, sellerID, auctionID string) (*Term
 	var price *int64
 	var start, end *time.Time
 	err := s.DB.QueryRow(ctx, `SELECT currency,start_price_minor,starts_at,ends_at FROM auctions
- WHERE id::text=$1 AND seller_id::text=$2 AND status='draft'`, auctionID, sellerID).Scan(&currency, &price, &start, &end)
+ WHERE id::text=$1 AND seller_id::text=$2 AND status IN ('draft','scheduled')`, auctionID, sellerID).Scan(&currency, &price, &start, &end)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}

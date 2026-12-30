@@ -33,7 +33,7 @@ func TestAuctionDraftHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(db.Close)
 	service := auth.New(db)
 	register := func(label string) (auth.User, string) {
 		t.Helper()
@@ -101,6 +101,8 @@ func TestAuctionDraftHTTP(t *testing.T) {
 	send("GET", "/auctions/not-an-id", "", sellerToken, 404)
 
 	// Terms start unset, then round-trip through a separate database-backed GET.
+	publishPath := path + "/publish"
+	send("POST", publishPath, "", sellerToken, 409)
 	termsPath := path + "/terms"
 	unset := send("GET", termsPath, "", sellerToken, 200)
 	if !strings.Contains(unset.Body.String(), `"terms":null`) {
@@ -121,4 +123,24 @@ func TestAuctionDraftHTTP(t *testing.T) {
 	}
 	send("GET", termsPath, "", otherToken, 404)
 	send("GET", termsPath, "", "", 401)
+
+	// Reload both resources after publication to check status and locked terms.
+	send("POST", publishPath, "", "", 401)
+	send("POST", publishPath, "", otherToken, 404)
+	send("POST", publishPath, "{}", sellerToken, 400)
+	published := send("POST", publishPath, "", sellerToken, 200)
+	draft.Status = "scheduled"
+	for _, response := range []*httptest.ResponseRecorder{published, send("GET", path, "", sellerToken, 200)} {
+		var got auctions.Auction
+		if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil || got != draft {
+			t.Fatalf("expected scheduled auction: %s", response.Body.String())
+		}
+	}
+	send("POST", publishPath, "", sellerToken, 409)
+	send("GET", path, "", otherToken, 404)
+	send("GET", termsPath, "", otherToken, 404)
+	send("PUT", termsPath, strings.Replace(termsBody, "1250", "2500", 1), sellerToken, 404)
+	if send("GET", termsPath, "", sellerToken, 200).Body.String() != read.Body.String() {
+		t.Fatal("scheduled terms changed")
+	}
 }
