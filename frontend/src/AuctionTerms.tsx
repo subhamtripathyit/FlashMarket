@@ -17,7 +17,12 @@ function localInput(instant: string) {
 
 // The parent keys this component by draft ID. Changing drafts therefore clears
 // the previous form and starts a new fetch for that draft's saved terms.
-export function AuctionTerms({ apiBase, auctionId }: { apiBase: string; auctionId: string }) {
+export function AuctionTerms({ apiBase, auctionId, scheduled, onPublished }: {
+  apiBase: string
+  auctionId: string
+  scheduled: boolean
+  onPublished: () => void
+}) {
   const [price, setPrice] = useState('')
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
@@ -57,6 +62,42 @@ export function AuctionTerms({ apiBase, auctionId }: { apiBase: string; auctionI
     return () => controller.abort()
   }, [endpoint])
 
+  // Publishing uses persisted terms. Block it while the seller has unsaved edits.
+  const dirty = saved && (price !== (saved.start_price_minor / 100).toFixed(2) ||
+    start !== localInput(saved.starts_at) || end !== localInput(saved.ends_at))
+
+  async function publish() {
+    if (!saved || dirty || busy || scheduled) return
+    const summary = [
+      'Schedule this auction and lock its terms?',
+      'Starting price: ' + price + ' ' + saved.currency,
+      'Starts: ' + new Date(saved.starts_at).toLocaleString(),
+      'Ends: ' + new Date(saved.ends_at).toLocaleString(),
+    ]
+    if (!window.confirm(summary.join('\n'))) return
+
+    setBusy(true)
+    setMessage('')
+    try {
+      // Only the loaded auction ID goes in the URL. The server checks the
+      // session and saved start time again before changing the status.
+      const response = await fetch(apiBase + '/auctions/' + encodeURIComponent(auctionId) + '/publish', {
+        method: 'POST', credentials: 'include',
+      })
+      const result = await response.json()
+      if (!response.ok) {
+        setMessage(result.error || 'Could not publish. Reload the auction to check its status.')
+        return
+      }
+      if (result.id !== auctionId || result.status !== 'scheduled') throw new Error()
+      // The parent remounts this view to fetch the final locked terms.
+      onPublished()
+    } catch {
+      setMessage('Publication could not be confirmed. Reload the auction to check its status.')
+    } finally {
+      setBusy(false)
+    }
+  }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setMessage('')
@@ -97,6 +138,9 @@ export function AuctionTerms({ apiBase, auctionId }: { apiBase: string; auctionI
 
   return (
     <section className="mt-5 border-t pt-4">
+      {scheduled ? (
+        <p className="font-semibold text-emerald-800">Scheduled. The price and times are locked.</p>
+      ) : <>
       <h3 className="font-semibold">Draft auction terms</h3>
       <p className="mt-2 text-sm text-slate-600">Currency: USD. Times use your local timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Minimum duration: one hour.</p>
       <form onSubmit={save} className="mt-3 grid gap-3">
@@ -113,9 +157,10 @@ export function AuctionTerms({ apiBase, auctionId }: { apiBase: string; auctionI
           <button className="rounded bg-slate-900 p-2 text-white disabled:opacity-50" disabled={busy || !loaded}>Save draft terms</button>
         </fieldset>
       </form>
-      {busy && <p role="status" className="mt-2">Loading or saving terms…</p>}
+      </>}
+      {busy && <p role="status" className="mt-2">Updating auction…</p>}
       {message && <p role="status" className="mt-2">{message}</p>}
-      {!busy && !loaded && <p className="mt-2 text-sm">Reload the draft to try again.</p>}
+      {!busy && !loaded && <p className="mt-2 text-sm">Reload the auction to try again.</p>}
       {loaded && !saved && <p className="mt-2 text-sm">No terms saved yet.</p>}
       {saved && (
         <div className="mt-4 rounded bg-slate-100 p-3" aria-live="polite">
@@ -123,6 +168,15 @@ export function AuctionTerms({ apiBase, auctionId }: { apiBase: string; auctionI
           <p>{(saved.start_price_minor / 100).toFixed(2)} {saved.currency}</p>
           <p>Starts: {new Date(saved.starts_at).toLocaleString()}</p>
           <p>Ends: {new Date(saved.ends_at).toLocaleString()}</p>
+          {!scheduled && (
+            <>
+              {dirty && <p className="mt-3 text-sm">Save your changes before publishing.</p>}
+              <button type="button" disabled={busy || Boolean(dirty)} onClick={publish}
+                className="mt-3 w-full rounded bg-emerald-800 p-2 text-white disabled:opacity-50">
+                Publish auction
+              </button>
+            </>
+          )}
         </div>
       )}
     </section>

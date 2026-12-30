@@ -23,7 +23,7 @@ The API health endpoint reports API process reachability; it does not check Post
 
 Current working terms rules are **USD**, a positive price stored in integer cents, a future start, and a minimum duration of one hour. The frontend accepts dollar amounts and local times, converts prices to cents, and sends UTC timestamps. These rules remain product assumptions for review before publishing.
 
-**Saving terms keeps an auction in draft status.** Publishing, bidding, automatic activation/closure, winner determination, WebSockets, the outbox, NATS, Redis, and replicas are future work.
+**Saving terms keeps an auction in draft status.** Bidding, automatic activation/closure, winner determination, WebSockets, the outbox, NATS, Redis, and replicas are future work.
 
 ## Windows PowerShell startup
 
@@ -60,7 +60,8 @@ Open http://localhost:5173. Restart the Go API after backend changes; Vite norma
 2. Copy its Product ID into the auction draft form.
 3. Create the draft and enter its USD price and local start/end times.
 4. Save the terms and check the saved values.
-5. Copy the Auction ID, refresh, and load that draft to retrieve the saved terms.
+5. Select **Publish auction**, review the price and times, and confirm to schedule it. This locks the terms.
+6. Refresh and load the Auction ID to view the scheduled auction. Bidding is not available yet.
 
 ### Troubleshooting
 
@@ -80,7 +81,8 @@ Authenticated requests use the session cookie. Unsafe requests require the confi
 | POST /products | Create a product using title and description. |
 | GET /products/{id} | Retrieve your product. |
 | POST /auctions | Create a draft using product_id; seller comes from the session. |
-| GET /auctions/{id} | Retrieve your draft's IDs and status. |
+| GET /auctions/{id} | Retrieve your draft or scheduled auction. |
+| POST /auctions/{id}/publish | Schedule a complete draft with a future start. Send an empty body. |
 | PUT /auctions/{id}/terms | Replace the complete set of terms. |
 | GET /auctions/{id}/terms | Retrieve saved terms; returns {"terms": null} when unset. |
 

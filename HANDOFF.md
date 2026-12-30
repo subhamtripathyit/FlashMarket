@@ -3,7 +3,7 @@
 ## 1. Completed work
 
 - Accounts/sessions, owned products, private auction drafts, and draft terms are implemented.
-- Publishing P2 complete. POST /auctions/{id}/publish takes an empty body. Owners can reload scheduled auctions and their locked terms.
+- Publishing P3 complete. The UI confirms saved terms and displays scheduled auctions read-only. POST /auctions/{id}/publish takes an empty body. Owners can reload scheduled auctions and their locked terms.
 - README updated with features, routes, startup, troubleshooting, and verification limits.
 
 ## 2. Key files
@@ -36,16 +36,16 @@
 
 - Go build and PostgreSQL-backed Go suite passed including HTTP publishing, owner-only reload, repeat publishing and locked edits.
 - Frontend TypeScript check and Vite production build passed; diff checks passed.
-- Frontend checks are from the prior terms feature.
+- Edge with mocked responses passed edit protection, cancellation, confirmation and read-only reload. Go checks are from P2.
 - Full browser flow remains unverified.
 
 ## 6. Unresolved issues
 
-- Publishing UI, bidding, automatic lifecycle transitions, and results are not implemented.
-- Confirm product rules before publishing; broader deadline and outage-fairness policies remain open.
+- Bidding, automatic lifecycle transitions, and results are not implemented.
+- Confirm product rules before public launch; broader deadline and outage-fairness policies remain open.
 - Terms save currently returns 404 if the start expires before the database update; consider clearer validation feedback.
 - Full browser verification is still needed.
 
 ## 7. Next step
 
-- Review P2, then add React publish confirmation and read-only scheduled details in P3.
+- Verify publishing against the live local API, then review automatic activation rules.
