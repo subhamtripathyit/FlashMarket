@@ -27,7 +27,7 @@ func TestDraftOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(db.Close)
 
 	// Give both sellers real user rows so all ownership checks exercise the
 	// same foreign keys that production requests will use.
@@ -63,6 +63,9 @@ func TestDraftOwnership(t *testing.T) {
 	if created.ID == "" || created.ProductID != productID || created.SellerID != owner || created.Status != "draft" {
 		t.Fatalf("wrong draft: %+v", created)
 	}
+	if _, err := store.Publish(ctx, owner, created.ID); err != ErrInvalidTerms {
+		t.Fatalf("published without terms: %v", err)
+	}
 	loaded, err := store.GetDraft(ctx, owner, created.ID)
 	if err != nil || loaded != created {
 		t.Fatalf("saved draft mismatch: %+v %v", loaded, err)
@@ -94,5 +97,32 @@ func TestDraftOwnership(t *testing.T) {
 	// caller bypasses Go validation.
 	if _, err := db.Exec(ctx, "UPDATE auctions SET ends_at=NULL WHERE id=$1", created.ID); err == nil {
 		t.Fatal("database accepted incomplete terms")
+	}
+
+	// Simulate a draft left untouched until after its start time.
+	if _, err := db.Exec(ctx, "UPDATE auctions SET starts_at=now()-interval '1 hour' WHERE id=$1", created.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Publish(ctx, owner, created.ID); err != ErrInvalidTerms {
+		t.Fatalf("expired start: %v", err)
+	}
+	if _, err := store.SetTerms(ctx, owner, created.ID, terms); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Publish(ctx, other, created.ID); err != ErrNotFound {
+		t.Fatalf("wrong seller: %v", err)
+	}
+
+	// A successful publication must persist and block repeated publication and edits.
+	published, err := store.Publish(ctx, owner, created.ID)
+	if err != nil || published.Status != "scheduled" {
+		t.Fatalf("publish: %+v %v", published, err)
+	}
+	if _, err := store.Publish(ctx, owner, created.ID); err != ErrAlreadyPublished {
+		t.Fatalf("repeat: %v", err)
+	}
+	terms.StartPriceMinor++
+	if _, err := store.SetTerms(ctx, owner, created.ID, terms); err != ErrNotFound {
+		t.Fatalf("scheduled edit: %v", err)
 	}
 }

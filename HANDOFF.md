@@ -3,10 +3,12 @@
 ## 1. Completed work
 
 - Accounts/sessions, owned products, private auction drafts, and draft terms are implemented.
-- Latest task: all three phases of auction terms completed (database/Go rules, API/tests, React form).
+- Publishing Phase 1 complete. Store.Publish moves eligible drafts to scheduled.
 - README updated with features, routes, startup, troubleshooting, and verification limits.
 
 ## 2. Key files
+
+- backend/internal/auctions/publish.go and backend/internal/migrations/sql/005_publish_auction.sql
 
 - `backend/internal/migrations/sql/004_auction_terms.sql`: terms constraints.
 - `backend/internal/auctions/terms.go`: validation, saving, retrieval.
@@ -32,18 +34,18 @@
 
 ## 5. Verification results
 
-- Latest feature work: Go tests/build passed; PostgreSQL-backed HTTP tests passed for terms persistence, ownership, and invalid input.
+- Go build and full Go suite with local PostgreSQL passed, including publishing, access, time, repeat and edit checks.
 - Frontend TypeScript check and Vite production build passed; diff checks passed.
-- These are recorded results from the implementation turns, not a fresh test run for this handoff.
+- Frontend checks are from the prior terms feature.
 - Full browser flow remains unverified.
 
 ## 6. Unresolved issues
 
-- Publishing, bidding, automatic lifecycle transitions, and results are not implemented.
+- Publishing API/UI, bidding, automatic lifecycle transitions, and results are not implemented.
 - Confirm product rules before publishing; broader deadline and outage-fairness policies remain open.
 - Terms save currently returns 404 if the start expires before the database update; consider clearer validation feedback.
 - Full browser verification is still needed.
 
 ## 7. Next step
 
-- Verify the terms UI end to end, then propose a small auction-publishing feature for review. Confirm timing/price rules before implementation and continue in agreed phases.
+- Review Phase 1. Next implement the publishing API and scheduled retrieval after approval.
