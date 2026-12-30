@@ -2,50 +2,35 @@
 
 ## 1. Completed work
 
-- Accounts/sessions, owned products, private auction drafts, and draft terms are implemented.
-- Publishing P3 complete. The UI confirms saved terms and displays scheduled auctions read-only. POST /auctions/{id}/publish takes an empty body. Owners can reload scheduled auctions and their locked terms.
-- README updated with features, routes, startup, troubleshooting, and verification limits.
+All three publishing phases are complete. Sellers can create products, save private auction drafts and terms, confirm publication, and reload scheduled auctions with read-only terms.
 
 ## 2. Key files
 
-- backend/internal/httpapi/auctions.go, backend/internal/auctions/publish.go and backend/internal/migrations/sql/005_publish_auction.sql
-
-- `backend/internal/migrations/sql/004_auction_terms.sql`: terms constraints.
-- `backend/internal/auctions/terms.go`: validation, saving, retrieval.
-- `backend/internal/httpapi/auction_terms.go`: GET/PUT auction terms.
-- `backend/internal/auctions/*test.go`, `backend/internal/httpapi/auctions_integration_test.go`: validation and ownership tests.
-- `frontend/src/AuctionTerms.tsx`, `frontend/src/Auctions.tsx`: terms and draft UI.
-- `README.md`: run and test instructions; `AGENTS.md`: project conventions.
+- `backend/internal/migrations/sql/005_publish_auction.sql` defines scheduled status.
+- `backend/internal/auctions/publish.go` checks ownership and schedules the auction under lock.
+- `backend/internal/httpapi/auctions.go` and `auctions_integration_test.go` cover the route and HTTP tests.
+- `frontend/src/Auctions.tsx` and `frontend/src/AuctionTerms.tsx` handle confirmation and scheduled details.
 
 ## 3. Important decisions
 
-- PostgreSQL is authoritative; Go is modular; React/Vite/TypeScript/Tailwind is the UI stack.
-- Working terms assumptions: USD, positive integer cents, future start, minimum one-hour duration. Review before publishing.
-- Saving terms keeps status as draft. GET terms returns null when unset.
-- UI uses local times and sends UTC timestamps. Seller identity comes from the session.
+- Current rules require USD, positive integer cents, a future start and at least one hour of bidding time. The UI displays local times and sends UTC.
+- Saving terms leaves the auction in draft. An empty POST to `/auctions/{id}/publish` schedules it using saved terms.
 
 ## 4. Things that shouldn't change
 
-- Preserve ownership checks and existing working flows.
-- Preserve applied migration history; introduce new migrations for schema changes.
-- Keep code comments explanatory, changes small, and pause between requested phases.
-- Keep secrets out of source. Add infrastructure only when justified.
-- Refresh this handoff at the end of each day's task; keep only these seven sections, remove stale details, and stay concise.
+- Derive identity from the session. Check auction and product ownership in PostgreSQL and recheck time after locking. Keep scheduled terms locked.
+- Add new migrations for schema changes. Keep comments clear and pause for review between phases.
 
 ## 5. Verification results
 
-- Go build and PostgreSQL-backed Go suite passed including HTTP publishing, owner-only reload, repeat publishing and locked edits.
-- Frontend TypeScript check and Vite production build passed; diff checks passed.
-- Edge with mocked responses passed edit protection, cancellation, confirmation and read-only reload. Go checks are from P2.
-- Full browser flow remains unverified.
+- Phase 2 passed the Go build and PostgreSQL-backed tests for ownership, publication, repeat requests and locked terms.
+- Phase 3 passed TypeScript, Vite build and diff checks. Edge tests with mocked responses covered unsaved edits, cancellation, confirmation and read-only reload.
 
 ## 6. Unresolved issues
 
-- Bidding, automatic lifecycle transitions, and results are not implemented.
-- Confirm product rules before public launch; broader deadline and outage-fairness policies remain open.
-- Terms save currently returns 404 if the start expires before the database update; consider clearer validation feedback.
-- Full browser verification is still needed.
+- Live browser-to-API publishing remains unverified. Saving terms can return 404 if the start time expires during the request.
+- Automatic activation, bidding, closure and results are pending. Deadline and outage rules remain open.
 
 ## 7. Next step
 
-- Verify publishing against the live local API, then review automatic activation rules.
+Verify publishing and reload in the browser against local Go and PostgreSQL. Then review Scheduled → Active, including how to handle a delayed scheduler that misses the entire auction window.
