@@ -2,9 +2,11 @@
 
 ## 1. Completed work
 
-Activation P1 adds the migration and bounded Go operation for Scheduled → Active. All three publishing phases are complete. Sellers can create products, save private auction drafts and terms, confirm publication, and reload scheduled auctions with read-only terms.
+Activation P2 runs the bounded Scheduled → Active operation at API startup and every five seconds. Each check processes up to 100 auctions. All three publishing phases are complete. Sellers can create products, save private auction drafts and terms, confirm publication, and reload scheduled auctions with read-only terms.
 
 ## 2. Key files
+
+- backend/internal/auctions/activation_worker.go runs the checks. backend/cmd/api/main.go starts and stops the worker.
 
 - backend/internal/auctions/activate.go and backend/internal/migrations/sql/006_activate_auction.sql implement activation.
 
@@ -27,7 +29,7 @@ Activation P1 adds the migration and bounded Go operation for Scheduled → Acti
 
 ## 5. Verification results
 
-- Activation P1 passed the Go build and full Go suite with local PostgreSQL. Covered early, expired, eligible, repeat and locked-term cases.
+- Activation P2 passed the Go build and full Go suite with local PostgreSQL. Worker tests cover retry after failure and cancellation.
 
 - Phase 2 passed the Go build and PostgreSQL-backed tests for ownership, publication, repeat requests and locked terms.
 - Phase 3 passed TypeScript, Vite build and diff checks. Edge tests with mocked responses covered unsaved edits, cancellation, confirmation and read-only reload.
@@ -35,8 +37,8 @@ Activation P1 adds the migration and bounded Go operation for Scheduled → Acti
 ## 6. Unresolved issues
 
 - Live browser-to-API publishing remains unverified. Saving terms can return 404 if the start time expires during the request.
-- The activation worker, active status UI, bidding, closure and results are pending. Deadline and outage rules remain open.
+- The active status UI, bidding, closure and results are pending. Deadline and outage rules remain open.
 
 ## 7. Next step
 
-Review activation P1, then wire up the periodic worker in P2. Verify publishing and activation in the browser during UI verification.
+Review activation P2, then show Active status and verify publishing and activation against the live API in P3.

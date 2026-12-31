@@ -2,9 +2,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -29,8 +33,37 @@ func main() {
 	if err := pool.Ping(context.Background()); err != nil {
 		log.Fatal(err)
 	}
-	address := ":" + config.Env("API_PORT", "8080")
-	log.Printf("API listening on %s", address)
-	// Local HTTP uses an insecure cookie; deployments set COOKIE_SECURE=true over HTTPS.
-	log.Fatal(http.ListenAndServe(address, httpapi.HandlerWithAuctions(auth.New(pool), config.Env("FRONTEND_ORIGIN", "http://localhost:5173"), os.Getenv("COOKIE_SECURE") == "true", &auctions.Store{DB: pool}, &products.Store{DB: pool})))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	auctionStore := &auctions.Store{DB: pool}
+	workerDone := make(chan struct{})
+	go func() {
+		defer close(workerDone)
+		auctionStore.RunActivation(ctx)
+	}()
+
+	// Shut down HTTP and cancel the worker before closing their shared pool.
+	server := &http.Server{
+		Addr:    ":" + config.Env("API_PORT", "8080"),
+		Handler: httpapi.HandlerWithAuctions(auth.New(pool), config.Env("FRONTEND_ORIGIN", "http://localhost:5173"), os.Getenv("COOKIE_SECURE") == "true", auctionStore, &products.Store{DB: pool}),
+	}
+	shutdownDone := make(chan struct{})
+	go func() {
+		defer close(shutdownDone)
+		<-ctx.Done()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			log.Printf("API shutdown: %v", err)
+			_ = server.Close()
+		}
+	}()
+	log.Printf("API listening on %s", server.Addr)
+	err = server.ListenAndServe()
+	stop()
+	<-workerDone
+	<-shutdownDone
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Fatal(err)
+	}
 }
