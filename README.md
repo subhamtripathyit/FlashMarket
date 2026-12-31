@@ -21,9 +21,11 @@ The API health endpoint reports API process reachability; it does not check Post
 - Save and retrieve the starting price, currency, start time, and end time.
 - Ownership checks prevent one seller from accessing another seller's private resources.
 
-Current working terms rules are **USD**, a positive price stored in integer cents, a future start, and a minimum duration of one hour. The frontend accepts dollar amounts and local times, converts prices to cents, and sends UTC timestamps. These rules remain product assumptions for review before publishing.
+Current working terms rules are **USD**, a positive price stored in integer cents, a future start, and a minimum duration of one hour. The frontend accepts dollar amounts and local times, converts prices to cents, and sends UTC timestamps. Published auctions keep their saved terms locked.
 
-**Saving terms keeps an auction in draft status.** Bidding, automatic activation/closure, winner determination, WebSockets, the outbox, NATS, Redis, and replicas are future work.
+**Saving terms keeps an auction in draft status.** Publishing moves it to Scheduled. The Go worker checks for due auctions at API startup and every five seconds, moving up to 100 per check to Active. PostgreSQL time determines eligibility. The start is inclusive and the end is exclusive. An auction that misses its entire window stays Scheduled pending future closure handling.
+
+Bidding, automatic closure, winner determination, WebSockets, the outbox, NATS, Redis, and replicas are future work.
 
 ## Windows PowerShell startup
 
@@ -61,7 +63,7 @@ Open http://localhost:5173. Restart the Go API after backend changes; Vite norma
 3. Create the draft and enter its USD price and local start/end times.
 4. Save the terms and check the saved values.
 5. Select **Publish auction**, review the price and times, and confirm to schedule it. This locks the terms.
-6. Refresh and load the Auction ID to view the scheduled auction. Bidding is not available yet.
+6. Keep the auction open past its start time. The page checks the API about every five seconds while Scheduled and displays Active after the worker updates it. You can also reload it by Auction ID. The saved terms remain read-only.
 
 ### Troubleshooting
 
@@ -81,7 +83,7 @@ Authenticated requests use the session cookie. Unsafe requests require the confi
 | POST /products | Create a product using title and description. |
 | GET /products/{id} | Retrieve your product. |
 | POST /auctions | Create a draft using product_id; seller comes from the session. |
-| GET /auctions/{id} | Retrieve your draft or scheduled auction. |
+| GET /auctions/{id} | Retrieve your draft, scheduled, or active auction. |
 | POST /auctions/{id}/publish | Schedule a complete draft with a future start. Send an empty body. |
 | PUT /auctions/{id}/terms | Replace the complete set of terms. |
 | GET /auctions/{id}/terms | Retrieve saved terms; returns {"terms": null} when unset. |
@@ -124,7 +126,7 @@ cd backend
 go run ./cmd/migrate
 ```
 
-The migration command creates its tracking table, then applies numbered `.sql` files in name order inside transactions. Migrations cover users/sessions, products, auction drafts, and draft terms.
+The migration command creates its tracking table, then applies numbered `.sql` files in name order inside transactions. Migrations cover accounts, products, draft terms, publishing, and activation. Migration 006 enables Active status.
 
 Terminal 2:
 
@@ -167,7 +169,7 @@ go test -count=1 -v ./...
 
 Use a dedicated disposable database: integration tests apply migrations and create test records. Tests cover sessions, ownership, draft creation, terms persistence, validation boundaries, and terms HTTP requests.
 
-During the latest feature work, Go tests/build, PostgreSQL-backed HTTP tests, and the frontend TypeScript/build checks passed. The full browser flow remains unverified; the frontend build is not an end-to-end browser test.
+During the latest feature work, Go tests/build, PostgreSQL-backed HTTP tests, and the frontend TypeScript/build checks passed. A live Edge test against the Go API and disposable PostgreSQL verified publishing, automatic activation, reloading an active auction, and locked terms.
 
 ## Shutdown
 
