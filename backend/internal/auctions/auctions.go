@@ -46,7 +46,7 @@ func (s *Store) GetOwned(ctx context.Context, sellerID, auctionID string) (Aucti
 	var a Auction
 	err := s.DB.QueryRow(ctx, `
         SELECT id, product_id, seller_id, status FROM auctions
-        WHERE id::text = $1 AND seller_id::text = $2 AND status IN ('draft','scheduled')
+        WHERE id::text = $1 AND seller_id::text = $2 AND status IN ('draft','scheduled','active')
     `, auctionID, sellerID).Scan(&a.ID, &a.ProductID, &a.SellerID, &a.Status)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Auction{}, ErrNotFound

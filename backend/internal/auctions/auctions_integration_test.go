@@ -125,4 +125,35 @@ func TestDraftOwnership(t *testing.T) {
 	if _, err := store.SetTerms(ctx, owner, created.ID, terms); err != ErrNotFound {
 		t.Fatalf("scheduled edit: %v", err)
 	}
+
+	// Drive the windows with database time so the test never waits for a timer.
+	// Check this fixture's state rather than counts across the entire database.
+	checkActivation := func(want string) {
+		t.Helper()
+		if _, err := store.ActivateDue(ctx, 100); err != nil {
+			t.Fatal(err)
+		}
+		got, err := store.GetOwned(ctx, owner, created.ID)
+		if err != nil || got.Status != want {
+			t.Fatalf("activation status = %q, want %q (error: %v)", got.Status, want, err)
+		}
+	}
+	checkActivation("scheduled")
+	if _, err := db.Exec(ctx, "UPDATE auctions SET starts_at=now()-interval '3 hours', ends_at=now()-interval '1 hour' WHERE id=$1", created.ID); err != nil {
+		t.Fatal(err)
+	}
+	checkActivation("scheduled")
+	if _, err := db.Exec(ctx, "UPDATE auctions SET starts_at=now()-interval '1 minute', ends_at=now()+interval '1 hour' WHERE id=$1", created.ID); err != nil {
+		t.Fatal(err)
+	}
+	checkActivation("active")
+	if count, err := store.ActivateDue(ctx, 100); err != nil || count != 0 {
+		t.Fatalf("repeat activation: %d, %v", count, err)
+	}
+	if _, err := store.GetTerms(ctx, owner, created.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetTerms(ctx, owner, created.ID, terms); err != ErrNotFound {
+		t.Fatalf("active edit: %v", err)
+	}
 }
