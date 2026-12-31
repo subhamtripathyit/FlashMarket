@@ -1,16 +1,16 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { AuctionTerms } from './AuctionTerms'
 
 type Auction = {
   id: string
   product_id: string
   seller_id: string
-  status: 'draft' | 'scheduled'
+  status: 'draft' | 'scheduled' | 'active'
 }
 
 type ApiError = { error?: string }
 
-// This screen handles drafts and scheduled auctions. The API checks the
+// This screen shows auctions owned by the signed-in seller. The API checks the
 // session and product ownership; showing this screen after sign-in is not
 // itself an authorization check.
 export function Auctions({ apiBase }: { apiBase: string }) {
@@ -49,7 +49,7 @@ export function Auctions({ apiBase }: { apiBase: string }) {
 
   // GET makes a separate request so the details shown here are the saved
   // database state, even after the page has been refreshed.
-  async function loadDraft(event: FormEvent<HTMLFormElement>) {
+  async function loadAuction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setBusy(true)
     setMessage('')
@@ -68,6 +68,53 @@ export function Auctions({ apiBase }: { apiBase: string }) {
     }
   }
 
+  const openId = draft?.id
+  const status = draft?.status
+
+  useEffect(() => {
+    if (!openId || status !== 'scheduled') return
+
+    const controller = new AbortController()
+    const id = openId
+    let timer: ReturnType<typeof setTimeout>
+
+    // The worker changes status in PostgreSQL. Poll the API for that change
+    // instead of inferring activation from the browser clock. Schedule the
+    // next check after the current one finishes to avoid overlapping requests.
+    async function refreshStatus() {
+      try {
+        const response = await fetch(apiBase + '/auctions/' + encodeURIComponent(id), {
+          credentials: 'include',
+          signal: controller.signal,
+          cache: 'no-store',
+        })
+        if (response.status === 401 || response.status === 404) {
+          if (!controller.signal.aborted) {
+            setDraft(current => current?.id === id ? null : current)
+            setMessage('Auction access changed. Open it again to refresh.')
+          }
+          return
+        }
+        if (response.ok) {
+          const auction = await response.json() as Auction
+          if (!controller.signal.aborted && auction.id === id && auction.status === 'active') {
+            setDraft(current => current?.id === id ? auction : current)
+            return
+          }
+        }
+      } catch {
+        // A temporary network failure leaves the last confirmed status visible.
+      }
+      if (!controller.signal.aborted) timer = setTimeout(refreshStatus, 5000)
+    }
+
+    timer = setTimeout(refreshStatus, 5000)
+    return () => {
+      // Stop when the auction becomes active, closes in the UI, or changes.
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [apiBase, openId, status])
   return (
     <section className="mt-6 border-t pt-5">
       <h2 className="text-xl font-semibold">Your auctions</h2>
@@ -83,7 +130,7 @@ export function Auctions({ apiBase }: { apiBase: string }) {
           Create draft auction
         </button>
       </form>
-      <form onSubmit={loadDraft} className="mt-6 grid gap-3">
+      <form onSubmit={loadAuction} className="mt-6 grid gap-3">
         <label>Open your auction by Auction ID
           <input className="block w-full rounded border p-2" required value={auctionId}
             onChange={event => setAuctionId(event.target.value)} />
@@ -95,13 +142,13 @@ export function Auctions({ apiBase }: { apiBase: string }) {
       {message && <p role="status" className="mt-3">{message}</p>}
       {draft && (
         <article aria-live="polite" className="mt-5 rounded bg-slate-50 p-4">
-          <h3 className="font-semibold">{draft.status === 'scheduled' ? 'Scheduled auction' : 'Saved draft'}</h3>
-          <p className="mt-2">Status: {draft.status}</p>
+          <h3 className="font-semibold">{draft.status === 'draft' ? 'Saved draft' : 'Published auction'}</h3>
+          <p className="mt-2">Status: {draft.status[0].toUpperCase() + draft.status.slice(1)}</p>
           <p className="mt-2 break-all text-sm">Auction ID: {draft.id}</p>
           <p className="mt-2 break-all text-sm">Product ID: {draft.product_id}</p>
           {/* Remount for each draft so inputs cannot carry over between auctions. */}
-          <AuctionTerms key={draft.id + draft.status} apiBase={apiBase} auctionId={draft.id}
-            scheduled={draft.status === 'scheduled'}
+          <AuctionTerms key={draft.id} apiBase={apiBase} auctionId={draft.id}
+            readOnly={draft.status !== 'draft'}
             onPublished={() => {
               // A late response must never change the auction opened next.
               setDraft(current => current?.id === draft.id ? { ...current, status: 'scheduled' } : current)

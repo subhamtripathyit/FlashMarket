@@ -17,10 +17,10 @@ function localInput(instant: string) {
 
 // The parent keys this component by draft ID. Changing drafts therefore clears
 // the previous form and starts a new fetch for that draft's saved terms.
-export function AuctionTerms({ apiBase, auctionId, scheduled, onPublished }: {
+export function AuctionTerms({ apiBase, auctionId, readOnly, onPublished }: {
   apiBase: string
   auctionId: string
-  scheduled: boolean
+  readOnly: boolean
   onPublished: () => void
 }) {
   const [price, setPrice] = useState('')
@@ -67,7 +67,7 @@ export function AuctionTerms({ apiBase, auctionId, scheduled, onPublished }: {
     start !== localInput(saved.starts_at) || end !== localInput(saved.ends_at))
 
   async function publish() {
-    if (!saved || dirty || busy || scheduled) return
+    if (!saved || dirty || busy || readOnly) return
     const summary = [
       'Schedule this auction and lock its terms?',
       'Starting price: ' + price + ' ' + saved.currency,
@@ -90,7 +90,7 @@ export function AuctionTerms({ apiBase, auctionId, scheduled, onPublished }: {
         return
       }
       if (result.id !== auctionId || result.status !== 'scheduled') throw new Error()
-      // The parent remounts this view to fetch the final locked terms.
+      // Keep the saved terms visible while the parent changes the status.
       onPublished()
     } catch {
       setMessage('Publication could not be confirmed. Reload the auction to check its status.')
@@ -138,8 +138,8 @@ export function AuctionTerms({ apiBase, auctionId, scheduled, onPublished }: {
 
   return (
     <section className="mt-5 border-t pt-4">
-      {scheduled ? (
-        <p className="font-semibold text-emerald-800">Scheduled. The price and times are locked.</p>
+      {readOnly ? (
+        <p className="font-semibold text-emerald-800">The price and times are locked.</p>
       ) : <>
       <h3 className="font-semibold">Draft auction terms</h3>
       <p className="mt-2 text-sm text-slate-600">Currency: USD. Times use your local timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Minimum duration: one hour.</p>
@@ -168,7 +168,7 @@ export function AuctionTerms({ apiBase, auctionId, scheduled, onPublished }: {
           <p>{(saved.start_price_minor / 100).toFixed(2)} {saved.currency}</p>
           <p>Starts: {new Date(saved.starts_at).toLocaleString()}</p>
           <p>Ends: {new Date(saved.ends_at).toLocaleString()}</p>
-          {!scheduled && (
+          {!readOnly && (
             <>
               {dirty && <p className="mt-3 text-sm">Save your changes before publishing.</p>}
               <button type="button" disabled={busy || Boolean(dirty)} onClick={publish}

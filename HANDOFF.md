@@ -2,7 +2,7 @@
 
 ## 1. Completed work
 
-Activation P2 runs the bounded Scheduled → Active operation at API startup and every five seconds. Each check processes up to 100 auctions. All three publishing phases are complete. Sellers can create products, save private auction drafts and terms, confirm publication, and reload scheduled auctions with read-only terms.
+Activation P3 shows Active and keeps terms read-only. The UI checks scheduled status every five seconds. The worker runs the bounded Scheduled → Active operation at API startup and every five seconds. Each check processes up to 100 auctions. All three publishing phases are complete. Sellers can create products, save private auction drafts and terms, confirm publication, and reload scheduled auctions with read-only terms.
 
 ## 2. Key files
 
@@ -13,7 +13,7 @@ Activation P2 runs the bounded Scheduled → Active operation at API startup and
 - `backend/internal/migrations/sql/005_publish_auction.sql` defines scheduled status.
 - `backend/internal/auctions/publish.go` checks ownership and schedules the auction under lock.
 - `backend/internal/httpapi/auctions.go` and `auctions_integration_test.go` cover the route and HTTP tests.
-- `frontend/src/Auctions.tsx` and `frontend/src/AuctionTerms.tsx` handle confirmation and scheduled details.
+- `frontend/src/Auctions.tsx` and `frontend/src/AuctionTerms.tsx` handle confirmation, status polling and read-only terms.
 
 ## 3. Important decisions
 
@@ -32,13 +32,13 @@ Activation P2 runs the bounded Scheduled → Active operation at API startup and
 - Activation P2 passed the Go build and full Go suite with local PostgreSQL. Worker tests cover retry after failure and cancellation.
 
 - Phase 2 passed the Go build and PostgreSQL-backed tests for ownership, publication, repeat requests and locked terms.
-- Phase 3 passed TypeScript, Vite build and diff checks. Edge tests with mocked responses covered unsaved edits, cancellation, confirmation and read-only reload.
+- Activation P3 passed TypeScript, Vite build and a live Edge check against Go and disposable PostgreSQL. Verified publishing, automatic activation, reload and locked terms.
 
 ## 6. Unresolved issues
 
-- Live browser-to-API publishing remains unverified. Saving terms can return 404 if the start time expires during the request.
-- The active status UI, bidding, closure and results are pending. Deadline and outage rules remain open.
+- Saving terms can return 404 if the start time expires during the request.
+- Bidding, closure and results are pending. Deadline and outage rules remain open.
 
 ## 7. Next step
 
-Review activation P2, then show Active status and verify publishing and activation against the live API in P3.
+Review activation P3, then agree on the first bidding slice and its deadline rules.
