@@ -27,7 +27,7 @@ Accounts, owned products, auction drafts, terms, publishing, and automatic activ
 
 ## 5. Verification results
 
-- P2 passed the Go build and full suite with disposable PostgreSQL. Tests cover readiness success, failure, timeout, private error details staying out of HTTP responses, and liveness without a database call.
+- Go build and all Go tests passed with disposable PostgreSQL. Live outage check confirmed /ready 200, 503, then 200 again. /health stayed 200 and API PID 34012 stayed running. Unit tests cover the probe deadline and generic failure response.
 
 - P1 passed the Go build and full suite against disposable PostgreSQL. A live check confirmed the health response and a five-second header timeout. A stalled database check failed within the startup deadline, plus process overhead. The existing shutdown path was retained and was not exercised with a live signal.
 
@@ -41,4 +41,4 @@ Accounts, owned products, auction drafts, terms, publishing, and automatic activ
 
 ## 7. Next step
 
-Review P2, then verify readiness recovery after stopping and restarting disposable PostgreSQL with the API running. Update the roadmap checklist after P3.
+Review the completed timeout and readiness slice. Get approval for the next Phase 5 task.
