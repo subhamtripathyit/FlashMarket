@@ -2,9 +2,11 @@
 
 ## 1. Completed work
 
-Accounts, owned products, auction drafts, terms, publishing, and automatic activation are complete. Sellers can watch a scheduled auction become active and reload its locked terms. Source files now have short opening summaries for code review.
+Accounts, owned products, auction drafts, terms, publishing, and automatic activation are complete. Sellers can watch a scheduled auction become active and reload its locked terms. Phase 5 P1 adds HTTP connection timeouts and bounds the startup PostgreSQL ping.
 
 ## 2. Key files
+
+- backend/cmd/api/main.go configures HTTP and startup database deadlines. README.md lists their values.
 
 - `backend/internal/migrations/sql/006_activate_auction.sql` and `backend/internal/auctions/activate.go` define the activation rules.
 - `backend/internal/auctions/activation_worker.go` and `backend/cmd/api/main.go` run the worker with the Go API.
@@ -23,7 +25,7 @@ Accounts, owned products, auction drafts, terms, publishing, and automatic activ
 
 ## 5. Verification results
 
-- File summary update passed Go tests and build, TypeScript, and Vite build. PostgreSQL integration tests were not rerun.
+- P1 passed the Go build and full suite against disposable PostgreSQL. A live check confirmed the health response and a five-second header timeout. A stalled database check failed within the startup deadline, plus process overhead. The existing shutdown path was retained and was not exercised with a live signal.
 
 - Go build and full Go suite passed with local PostgreSQL. Activation tests covered early, expired, and repeated checks. Worker tests covered retries and cancellation.
 - TypeScript and Vite build passed. Live Edge testing against Go and disposable PostgreSQL verified publishing, automatic activation, reload, and locked terms.
@@ -35,4 +37,4 @@ Accounts, owned products, auction drafts, terms, publishing, and automatic activ
 
 ## 7. Next step
 
-Start the approved Phase 5 slice with P1 HTTP server timeouts and the startup database check. Pause for review before P2 readiness.
+Review P1, then add PostgreSQL readiness in P2. Recovery verification follows in P3.

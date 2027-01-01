@@ -180,7 +180,7 @@ concurrency-sensitive auction engine.
 
 ### Deliverables
 
-- [ ] HTTP server timeouts.
+- [x] HTTP server timeouts and a bounded PostgreSQL startup check.
 - [ ] Separate liveness and readiness checks.
 - [ ] Authentication rate limiting.
 - [ ] Bounded password-hashing concurrency.

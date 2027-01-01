@@ -32,8 +32,12 @@ func main() {
 		log.Fatal(err)
 	}
 	defer pool.Close()
-	if err := pool.Ping(context.Background()); err != nil {
-		log.Fatal(err)
+	// Bound pool acquisition and the PostgreSQL round trip before serving HTTP.
+	startupCtx, cancelStartup := context.WithTimeout(context.Background(), 5*time.Second)
+	err = pool.Ping(startupCtx)
+	cancelStartup()
+	if err != nil {
+		log.Fatalf("PostgreSQL startup check failed: %v", err)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -46,8 +50,13 @@ func main() {
 
 	// Shut down HTTP and cancel the worker before closing their shared pool.
 	server := &http.Server{
-		Addr:    ":" + config.Env("API_PORT", "8080"),
-		Handler: httpapi.HandlerWithAuctions(auth.New(pool), config.Env("FRONTEND_ORIGIN", "http://localhost:5173"), os.Getenv("COOKIE_SECURE") == "true", auctionStore, &products.Store{DB: pool}),
+		// Bound slow clients while leaving room for normal JSON API requests.
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		Addr:              ":" + config.Env("API_PORT", "8080"),
+		Handler:           httpapi.HandlerWithAuctions(auth.New(pool), config.Env("FRONTEND_ORIGIN", "http://localhost:5173"), os.Getenv("COOKIE_SECURE") == "true", auctionStore, &products.Store{DB: pool}),
 	}
 	shutdownDone := make(chan struct{})
 	go func() {

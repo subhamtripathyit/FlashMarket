@@ -27,6 +27,19 @@ Current working terms rules are **USD**, a positive price stored in integer cent
 
 Bidding, automatic closure, winner determination, WebSockets, the outbox, NATS, Redis, and replicas are future work.
 
+## API timeouts
+
+| Limit | Value | Scope |
+| --- | --- | --- |
+| Read headers | 5 seconds | Read the incoming HTTP headers. |
+| Read request | 15 seconds | Read the whole HTTP request, including its body. |
+| Write response | 30 seconds | Deadline for writing the HTTP response. |
+| Idle connection | 60 seconds | Wait for the next request on a keep-alive connection. |
+| PostgreSQL startup check | 5 seconds | Acquire a pooled connection and ping PostgreSQL before serving HTTP. |
+| Graceful shutdown | 5 seconds | Allow in-flight HTTP requests to drain before closing connections. |
+
+The HTTP limits are connection deadlines. They do not set a separate execution deadline for every handler. If the startup database check fails, the API exits. GET /health still reports process liveness.
+
 ## Windows PowerShell startup
 
 Start Docker Desktop first. These commands are for PowerShell, not Command Prompt. From the repository root:
