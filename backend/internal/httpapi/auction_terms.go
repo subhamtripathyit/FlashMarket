@@ -1,3 +1,5 @@
+// Handles authenticated requests to read or replace auction terms.
+
 package httpapi
 
 import (

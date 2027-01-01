@@ -1,3 +1,5 @@
+// Validates and stores products in PostgreSQL and restricts retrieval to their owners.
+
 package products
 
 import (

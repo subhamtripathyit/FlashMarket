@@ -1,3 +1,5 @@
+// Runs the activation check at startup and on a timer. Retries on the next tick and stops on cancellation.
+
 package auctions
 
 import (

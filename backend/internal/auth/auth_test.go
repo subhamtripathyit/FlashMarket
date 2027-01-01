@@ -1,3 +1,5 @@
+// Tests password hashing and email normalization.
+
 package auth
 
 import "testing"

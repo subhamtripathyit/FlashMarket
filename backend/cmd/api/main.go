@@ -1,3 +1,5 @@
+// Starts the Go HTTP API and auction activation worker using a shared PostgreSQL pool. Handles graceful shutdown.
+
 package main
 
 import (

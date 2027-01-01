@@ -1,3 +1,5 @@
+// Tests auction HTTP requests with real sessions and PostgreSQL, including ownership and locked terms.
+
 package httpapi
 
 import (

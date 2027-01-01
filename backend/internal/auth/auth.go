@@ -1,3 +1,5 @@
+// Registers users, verifies passwords, and creates, looks up, or revokes PostgreSQL-backed sessions.
+
 package auth
 
 import (

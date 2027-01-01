@@ -1,3 +1,5 @@
+// Exercises draft ownership, terms, publishing, and activation against real PostgreSQL.
+
 package auctions
 
 import (

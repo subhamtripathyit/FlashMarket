@@ -1,3 +1,5 @@
+// Mounts the React app and switches between account forms and the signed-in seller workspace.
+
 import { useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'

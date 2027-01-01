@@ -1,3 +1,5 @@
+// Defines authenticated routes for creating, opening, and publishing auctions.
+
 package httpapi
 
 import (

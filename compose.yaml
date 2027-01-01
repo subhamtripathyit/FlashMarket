@@ -1,3 +1,5 @@
+# Runs the local PostgreSQL database with persistent storage and a health check.
+
 services:
   db:
     image: postgres:17-alpine

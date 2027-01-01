@@ -1,3 +1,5 @@
+// Lets signed-in users create products and open saved products by ID.
+
 import { useState, type FormEvent } from 'react'
 
 type Product = { id: string; title: string; description: string }

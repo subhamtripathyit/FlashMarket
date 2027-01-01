@@ -1,3 +1,5 @@
+// Schedules an eligible draft after checking ownership and its start time under a PostgreSQL row lock.
+
 package auctions
 
 import (

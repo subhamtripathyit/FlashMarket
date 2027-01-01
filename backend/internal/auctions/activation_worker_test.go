@@ -1,3 +1,5 @@
+// Tests that the activation worker retries after a failure and stops when canceled.
+
 package auctions
 
 import (

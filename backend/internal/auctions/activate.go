@@ -1,3 +1,5 @@
+// Moves due scheduled auctions to Active in bounded PostgreSQL batches.
+
 package auctions
 
 import "context"

@@ -1,3 +1,5 @@
+// Tests the currency, price, start time, and duration rules for draft terms.
+
 package auctions
 
 import (

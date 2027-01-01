@@ -1,3 +1,5 @@
+// Creates auction drafts for owned products and retrieves auctions by seller and auction ID.
+
 package auctions
 
 import (

@@ -1,3 +1,5 @@
+// Reads an environment variable with a fallback for local configuration.
+
 package config
 
 import "os"

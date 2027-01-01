@@ -1,3 +1,5 @@
+// Configures Vite to build the React app and process Tailwind CSS.
+
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'

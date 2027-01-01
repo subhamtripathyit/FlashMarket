@@ -1,3 +1,5 @@
+// Runs the PostgreSQL schema migrations from the command line.
+
 package main
 
 import (

@@ -1,3 +1,5 @@
+// Creates and opens seller auctions and checks the API for scheduled auctions becoming active.
+
 import { useEffect, useState, type FormEvent } from 'react'
 import { AuctionTerms } from './AuctionTerms'
 

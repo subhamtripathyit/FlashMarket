@@ -1,3 +1,5 @@
+// Wires API routes and handles accounts, session cookies, browser origin checks, and shared JSON responses.
+
 package httpapi
 
 import (

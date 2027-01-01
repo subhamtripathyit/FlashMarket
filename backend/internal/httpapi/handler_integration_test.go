@@ -1,3 +1,5 @@
+// Tests the account and session lifecycle through HTTP against PostgreSQL.
+
 package httpapi
 
 import (

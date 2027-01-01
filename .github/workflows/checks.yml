@@ -1,3 +1,5 @@
+# Builds the frontend and runs Go tests and builds with a PostgreSQL test service.
+
 name: Checks
 on:
   push:

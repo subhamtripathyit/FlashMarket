@@ -1,3 +1,5 @@
+// Declares the backend Go version and module dependencies.
+
 module flashmarket/backend
 
 go 1.23.0

@@ -1,3 +1,5 @@
+// Edits and displays auction terms, converts prices and dates, and confirms publication.
+
 import { useEffect, useState, type FormEvent } from 'react'
 
 type Terms = {

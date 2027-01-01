@@ -1,3 +1,5 @@
+// Handles authenticated product creation and retrieval. The session identifies the owner.
+
 package httpapi
 
 import (

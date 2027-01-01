@@ -1,3 +1,5 @@
+// Tests product creation, validation, and owner-only retrieval through HTTP and PostgreSQL.
+
 package httpapi
 
 import (

@@ -2,7 +2,7 @@
 
 ## 1. Completed work
 
-Accounts, owned products, auction drafts, terms, publishing, and automatic activation are complete. Sellers can watch a scheduled auction become active and reload its locked terms.
+Accounts, owned products, auction drafts, terms, publishing, and automatic activation are complete. Sellers can watch a scheduled auction become active and reload its locked terms. Source files now have short opening summaries for code review.
 
 ## 2. Key files
 
@@ -23,6 +23,8 @@ Accounts, owned products, auction drafts, terms, publishing, and automatic activ
 
 ## 5. Verification results
 
+- File summary update passed Go tests and build, TypeScript, and Vite build. PostgreSQL integration tests were not rerun.
+
 - Go build and full Go suite passed with local PostgreSQL. Activation tests covered early, expired, and repeated checks. Worker tests covered retries and cancellation.
 - TypeScript and Vite build passed. Live Edge testing against Go and disposable PostgreSQL verified publishing, automatic activation, reload, and locked terms.
 
@@ -33,4 +35,4 @@ Accounts, owned products, auction drafts, terms, publishing, and automatic activ
 
 ## 7. Next step
 
-Review the first bidding slice and confirm the bid eligibility and deadline rules before implementation.
+Start the approved Phase 5 slice with P1 HTTP server timeouts and the startup database check. Pause for review before P2 readiness.

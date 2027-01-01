@@ -1,3 +1,5 @@
+// Tests health, browser origin enforcement, and authentication responses with a fake account service.
+
 package httpapi
 
 import (

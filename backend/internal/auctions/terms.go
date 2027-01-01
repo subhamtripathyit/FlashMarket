@@ -1,3 +1,5 @@
+// Validates, saves, and retrieves auction prices and schedules. Only draft terms can be edited.
+
 package auctions
 
 import (

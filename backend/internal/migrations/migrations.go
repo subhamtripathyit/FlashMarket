@@ -1,3 +1,5 @@
+// Applies embedded SQL migrations in filename order and records each successful migration in PostgreSQL.
+
 package migrations
 
 import (
