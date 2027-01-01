@@ -56,7 +56,7 @@ func main() {
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 		Addr:              ":" + config.Env("API_PORT", "8080"),
-		Handler:           httpapi.HandlerWithAuctions(auth.New(pool), config.Env("FRONTEND_ORIGIN", "http://localhost:5173"), os.Getenv("COOKIE_SECURE") == "true", auctionStore, &products.Store{DB: pool}),
+		Handler:           httpapi.WithReadiness(httpapi.HandlerWithAuctions(auth.New(pool), config.Env("FRONTEND_ORIGIN", "http://localhost:5173"), os.Getenv("COOKIE_SECURE") == "true", auctionStore, &products.Store{DB: pool}), pool.Ping),
 	}
 	shutdownDone := make(chan struct{})
 	go func() {

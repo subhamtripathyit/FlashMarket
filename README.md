@@ -38,7 +38,7 @@ Bidding, automatic closure, winner determination, WebSockets, the outbox, NATS, 
 | PostgreSQL startup check | 5 seconds | Acquire a pooled connection and ping PostgreSQL before serving HTTP. |
 | Graceful shutdown | 5 seconds | Allow in-flight HTTP requests to drain before closing connections. |
 
-The HTTP limits are connection deadlines. They do not set a separate execution deadline for every handler. If the startup database check fails, the API exits. GET /health still reports process liveness.
+The HTTP limits are connection deadlines. They do not set a separate execution deadline for every handler. If the startup database check fails, the API exits. GET /health reports process liveness and does not contact PostgreSQL. GET /ready pings PostgreSQL with a two-second deadline, including pool acquisition. It returns 200 with status ready, or 503 with status not_ready and no database error details. Each probe checks PostgreSQL again.
 
 ## Windows PowerShell startup
 

@@ -2,9 +2,11 @@
 
 ## 1. Completed work
 
-Accounts, owned products, auction drafts, terms, publishing, and automatic activation are complete. Sellers can watch a scheduled auction become active and reload its locked terms. Phase 5 P1 adds HTTP connection timeouts and bounds the startup PostgreSQL ping.
+Accounts, owned products, auction drafts, terms, publishing, and automatic activation are complete. Sellers can watch a scheduled auction become active and reload its locked terms. Phase 5 P1 adds HTTP timeouts and a bounded startup ping. P2 adds GET /ready with a two-second PostgreSQL check and a generic 503 on failure.
 
 ## 2. Key files
+
+- backend/internal/httpapi/readiness.go and readiness_test.go implement and test the readiness probe.
 
 - backend/cmd/api/main.go configures HTTP and startup database deadlines. README.md lists their values.
 
@@ -25,6 +27,8 @@ Accounts, owned products, auction drafts, terms, publishing, and automatic activ
 
 ## 5. Verification results
 
+- P2 passed the Go build and full suite with disposable PostgreSQL. Tests cover readiness success, failure, timeout, private error details staying out of HTTP responses, and liveness without a database call.
+
 - P1 passed the Go build and full suite against disposable PostgreSQL. A live check confirmed the health response and a five-second header timeout. A stalled database check failed within the startup deadline, plus process overhead. The existing shutdown path was retained and was not exercised with a live signal.
 
 - Go build and full Go suite passed with local PostgreSQL. Activation tests covered early, expired, and repeated checks. Worker tests covered retries and cancellation.
@@ -37,4 +41,4 @@ Accounts, owned products, auction drafts, terms, publishing, and automatic activ
 
 ## 7. Next step
 
-Review P1, then add PostgreSQL readiness in P2. Recovery verification follows in P3.
+Review P2, then verify readiness recovery after stopping and restarting disposable PostgreSQL with the API running. Update the roadmap checklist after P3.
